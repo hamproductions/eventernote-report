@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eventernote</title>
 <style>
+:root{--recap-blue:#007AFF;--recap-cyan:#49AFCD}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;background:#1B1B1B;color:#FFFFFF;font:13px/1.5 system-ui,'Hiragino Sans',sans-serif}
@@ -20,19 +21,21 @@ button:disabled{cursor:wait}
 #prev{top:8%;bottom:0;left:0;width:33%}
 #next{top:8%;bottom:0;left:33%;right:0}
 #device[data-page=keep] #next{display:none}
+#device[data-page=keep]{aspect-ratio:auto}
+#device[data-page=keep] #stage{height:auto}
+#metric-edit{width:44px;height:44px;z-index:2;display:grid;place-items:center;color:#1B1B1B}
+#metric-edit svg{width:18px;height:18px}
 #locale,#mute{top:calc(4.4% - 22px);width:42px;height:44px}
 #locale{left:calc(80% - 23px)}
 #mute{right:0}
 #records{left:50%;bottom:2px;transform:translateX(-50%);min-width:128px;height:44px;padding:0 14px;border-radius:18px;background:rgba(27,27,27,.92);border:1px solid #333333;color:#EFEFF4;font-weight:700;font-size:12px;letter-spacing:.02em;z-index:2;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-#records::after{content:attr(data-count);padding:1px 6px;border-radius:10px;background:#333333;color:#49AFCD;font-size:12px;font-weight:800}
-#resume{left:10px;bottom:2px;min-width:88px;height:44px;padding:0 14px;border-radius:18px;background:#49AFCD;color:#1B1B1B;font-weight:800;font-size:12px;z-index:2}
+#records::after{content:attr(data-count);padding:1px 6px;border-radius:10px;background:#333333;color:var(--recap-cyan);font-size:12px;font-weight:800}
+#resume{left:10px;bottom:2px;min-width:88px;height:44px;padding:0 14px;border-radius:18px;background:var(--recap-cyan);color:#1B1B1B;font-weight:800;font-size:12px;z-index:2}
 #device[data-paused=true] #records{left:auto;right:10px;transform:none}
-#change{left:25%;width:50%;top:73.2%;height:44px;font-weight:700;font-size:13px;text-decoration:underline;text-underline-offset:4px}
-#keepbar button{height:max(44px,7.4%);font-weight:700;font-size:14px}
-#share{left:9%;right:9%;top:80.5%;background:#007AFF;color:#FFFFFF;font-weight:900;font-size:clamp(19px,5cqw,22px)}
-#save,#replay{top:90.5%;width:34%;text-decoration:underline;text-underline-offset:4px}
-#save{left:14%}
-#replay{left:52%}
+#keepbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 4% 12px}
+#keepbar button{position:static;min-height:44px;font-weight:700;font-size:12px}
+#share{grid-column:1/-1;background:var(--recap-blue);color:#FFFFFF;font-weight:900;font-size:19px!important}
+#save,#change,#replay{text-decoration:underline;text-underline-offset:4px}
 #sheet,#picker{position:absolute;inset:0;background:#1B1B1B;display:flex;flex-direction:column;padding:56px 14px 12px;user-select:text;-webkit-user-select:text;z-index:3}
 #sheet h2,#picker h2{font-size:15px;margin:0 0 8px}
 #close,#picker-close{top:6px;right:8px;min-width:64px;height:44px;font-weight:700;text-decoration:underline}
@@ -42,11 +45,17 @@ button:disabled{cursor:wait}
 #list span{color:#49AFCD;font-size:12px}
 #picker-list li{border-top:1px solid #333333}
 #picker-list button{position:static;width:100%;text-align:left;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
-#picker-list button[aria-pressed=true]{background:#49AFCD;color:#1B1B1B}
+#picker-list button[aria-pressed=true]{background:var(--recap-cyan);color:#1B1B1B}
 #picker-list b{font-size:14px}
 #picker-list span{color:#EFEFF4;font-size:12px}
 #picker-list button[aria-pressed=true] span{color:#1B1B1B}
-#landing{position:absolute;inset:7.5% 0 0;background:#007AFF;padding:14% 5%;z-index:1}
+#metric-bar{display:flex;flex-direction:column;gap:8px}
+#picker[data-metric=true]{inset:22% 12px auto;padding:56px 16px 20px;border:1px solid var(--recap-cyan);border-radius:12px;box-shadow:0 0 0 100vmax #0009}
+#metric-bar button{position:static;flex:1;min-height:44px;border-radius:8px;border:1px solid #666666;background:#333333;color:#FFFFFF;font-weight:700;font-size:12px;padding:6px 8px}
+#metric-bar button[aria-pressed=true]{background:var(--recap-cyan);color:#1B1B1B;border-color:var(--recap-cyan)}
+#metric-status{margin:0;font-size:12px;color:#EFEFF4;max-width:430px;text-align:center}
+#metric-status button{position:static;display:inline;margin-left:8px;text-decoration:underline;color:var(--recap-cyan);font-size:12px;font-weight:700}
+#landing{position:absolute;inset:7.5% 0 0;background:var(--recap-blue);padding:14% 5%;z-index:1}
 #landing p{margin:0;font:800 34cqw/.85 'Avenir Next Condensed','DIN Condensed','Arial Narrow',sans-serif;color:#FFFFFF}
 #lead{margin:8% 0 0;font:900 11cqw/1.2 'Hiragino Sans','Noto Sans JP',sans-serif}
 #lead span{display:block}
@@ -70,12 +79,13 @@ body[data-capture] #device{border-radius:0}
     <svg id="stage" viewBox="0 0 360 640" role="img"></svg>
     <button id="prev" type="button" data-direction="-1"></button>
     <button id="next" type="button" data-direction="1"></button>
-    <button id="change" type="button" hidden></button>
     <div id="keepbar" hidden>
       <button id="share" type="button"></button>
       <button id="save" type="button"></button>
+      <button id="change" type="button" hidden></button>
       <button id="replay" type="button"></button>
     </div>
+    <button id="metric-edit" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button>
     <button id="records" type="button" hidden></button>
     <button id="resume" type="button" hidden></button>
     <section id="landing">
@@ -93,6 +103,11 @@ body[data-capture] #device{border-radius:0}
     <div id="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title" hidden>
       <h2 id="picker-title"></h2>
       <button id="picker-close" type="button"></button>
+      <div id="metric-bar" role="group" hidden>
+        <button id="metric-count" type="button"></button>
+        <button id="metric-rate" type="button"></button>
+      </div>
+      <p id="metric-status" role="status" hidden></p>
       <ul id="picker-list"></ul>
     </div>
   </div>

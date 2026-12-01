@@ -30,3 +30,12 @@ const derivePlaces = (rows, places = {}) => {
 const countryName = (code, L) => {
   try { return new Intl.DisplayNames([L], { type: 'region' }).of(code); } catch { return code; }
 };
+
+const deriveTravel = (rows, places = {}, home) => {
+  const base = locate(home);
+  if (!base || (base.country === 'JP' && !base.prefecture)) return null;
+  const locations = rows.map((e) => locate(places[e.venueId]));
+  if (locations.some((at) => !at || (at.country === base.country && base.country === 'JP' && !at.prefecture))) return null;
+  const away = locations.filter((at) => at.country !== base.country || (base.country === 'JP' && at.prefecture !== base.prefecture)).length;
+  return { away, total: rows.length, share: away / rows.length };
+};

@@ -3,40 +3,59 @@ const KEEP = { w: 360, h: 450 };
 const tiedText = (tied, counted, ja) => (counted ? (ja ? `同数ほか${tied}件` : `+${tied} tied`) : ja ? `ほか${tied}件` : `+${tied} more`);
 const ticketRanking = ({ rows, tied }) => ({ rows: rows.slice(0, 5), tied });
 
-const keepsake = (L, style, surround) => {
+const rateRanking = (attendance) => {
+  const sorted = [...(attendance?.rows ?? [])]
+    .filter((r) => r.total > 0)
+    .sort((a, b) => b.attended * a.total - a.attended * b.total || b.attended - a.attended || a.name.localeCompare(b.name));
+  const top = sorted.slice(0, 5).map((r) => ({
+    name: r.name,
+    n: r.rate,
+    label: `${r.rate}% (${r.attended}/${r.total})`,
+    rank: 1 + sorted.filter((y) => y.attended * r.total > r.attended * y.total).length
+  }));
+  const tied = sorted.length > 5 ? sorted.slice(5).filter((x) => x.attended * sorted[4].total === sorted[4].attended * x.total).length : 0;
+  return { rows: top, tied, partial: attendance?.failed > 0 ? { loaded: attendance.loaded, total: attendance.total } : null };
+};
+
+const keepsake = (L, style, surround, artistMetric = 'count', attendance = null) => {
   const ja = L === 'ja';
   const option = STYLES[style];
   const moment = FACTS.moments[0];
   const cut = (inset) => `M${inset} ${inset}H${KEEP.w * 0.96 - inset * 0.4}L${KEEP.w - inset} ${KEEP.h * 0.032 + inset * 0.4}V${KEEP.h * 0.968 - inset * 0.4}L${KEEP.w * 0.96 - inset * 0.4} ${KEEP.h - inset}H${inset}z`;
   const foil = [[0, C.cyanLight], [0.25, C.white], [0.5, C.cyan], [0.75, C.page], [1, C.cyanDeep]].map(([at, color]) => `<stop offset="${at}" stop-color="${color}"/>`).join('');
   const text = (s, x, y, size, o = {}) => txt(s, x, y, size, { f: 'ui', ...o });
+  const useRate = artistMetric === 'rate' && attendance?.rows?.length > 0;
+  const artistCol = useRate
+    ? { title: ja ? (FACTS.favorites.length ? '推し参戦率' : '参戦率') : (FACTS.favorites.length ? 'FAVORITES / RATE' : 'ARTISTS / RATE'), plain: ja ? '参戦率' : 'ATTENDANCE RATE', isRate: true, ...rateRanking(attendance) }
+    : { title: ja ? (FACTS.favorites.length ? '推し / イベント数' : '出演イベント数') : (FACTS.favorites.length ? 'FAVORITES / EVENTS' : 'ARTISTS / EVENTS'), plain: ja ? '出演者' : 'ARTISTS', isRate: false, ...ticketRanking(FACTS.favorites.length ? FACTS.top.favArtists : FACTS.top.artists) };
   const columns = [
-    { title: ja ? '出演イベント数' : 'ARTISTS / EVENTS', plain: ja ? '今年の顔ぶれ' : 'ARTISTS', ...ticketRanking(FACTS.top.artists) },
-    { title: ja ? '会場 / 日数' : 'VENUES / DAYS', plain: ja ? '会場' : 'VENUES', ...ticketRanking(FACTS.top.venues) }
+    { ...artistCol, isArtist: true },
+    { title: ja ? '会場 / 日数' : 'VENUES / DAYS', plain: ja ? '会場' : 'VENUES', isRate: false, ...ticketRanking(FACTS.top.venues) }
   ].filter((column) => column.rows.length);
   let out = `<defs><linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="-52" y1="91" x2="412" y2="359">${foil}</linearGradient></defs>`;
   out += rect(0, 0, KEEP.w, KEEP.h, surround) + path(cut(0), 'url(#foil)') + path(cut(4), C.ink);
   const cx = KEEP.w / 2;
   out += txt(ja ? `Eventernote ${FACTS.year}まとめ` : `Eventernote ${FACTS.year} Recap`, cx, 34, 18, { f: ja ? 'ui' : 'num', fill: C.cyan, anchor: 'middle', max: 316 });
-  const metaParts = [FACTS.handle, FACTS.favoritesOnly ? (ja ? 'お気に入りのみ' : 'FAVORITES') : ''].filter(Boolean);
-  if (metaParts.length) {
-    out += text(metaParts.join(' · '), cx, 55, 13, { fill: C.page, anchor: 'middle', max: 316 });
+  if (FACTS.handle) {
+    out += text(FACTS.handle, cx, 55, 13, { fill: C.page, anchor: 'middle', max: 316 });
   }
   out += rect(16, 66, KEEP.w - 32, 1, C.text);
   const wide = columns.length > 1 ? 158 : 328;
-  columns.forEach(({ title, plain, rows, tied }, c) => {
+  columns.forEach(({ title, plain, rows, tied, isRate, partial, isArtist }, c) => {
     const x = columns.length > 1 ? 16 + c * 170 : 16;
-    const counted = rows[0].n > 1;
-    out += rect(x, 76, wide, 24, C.cyan) + txt(counted ? title : plain, x + 8, 92.5, 13.5, { f: ja ? 'jp' : 'num', fill: C.ink, max: wide - 16 });
-    rows.forEach(({ name, n, rank }, i) => {
+    const counted = isRate || rows[0].n > 1;
+    out += rect(x, 76, wide, 24, C.cyan, isArtist ? 'data-artist-header="true"' : '') + txt(counted ? title : plain, x + 8, 92.5, 13.5, { f: ja ? 'jp' : 'num', fill: C.ink, max: wide - (isArtist ? 38 : 16) });
+    rows.forEach(({ name, n, rank, label }, i) => {
       const y = 104 + i * 43;
-      const value = counted ? String(n) : '';
-      const room = wide - (counted ? 16 : 0) - (value ? measure(value, 15, 'num') + 6 : 0);
+      const value = isRate ? label : (counted ? String(n) : '');
+      const valSize = isRate ? 12 : 15;
+      const room = wide - (counted ? 16 : 0) - (value ? measure(value, valSize, 'num') + 6 : 0);
       if (counted) out += txt(String(rank), x, y + 23, 15, { f: 'num', fill: C.cyan });
-      out += fitted(name, x + (counted ? 16 : 0), y + 3, room, 36, [15, 13.5, 12], { middle: true });
-      if (value) out += txt(value, x + wide, y + 23, 15, { f: 'num', fill: C.cyan, anchor: 'end' });
+      out += fitted(name, x + (counted ? 16 : 0), y + 3, isRate ? wide - 16 : Math.max(48, room), isRate ? 21 : 36, [15, 13.5, 12], { middle: true });
+      if (value) out += txt(value, x + wide, y + (isRate ? 38 : 23), valSize, { f: 'num', fill: C.cyan, anchor: 'end' });
     });
-    if (tied) out += text(tiedText(tied, counted, ja), x + wide, 336, 12, { fill: C.page, anchor: 'end', max: wide });
+    const note = [partial ? (ja ? `${partial.loaded}/${partial.total}組集計` : `${partial.loaded}/${partial.total} checked`) : '', tied ? tiedText(tied, counted, ja) : ''].filter(Boolean).join(' · ');
+    if (note) out += text(note, x + wide, 336, 12, { fill: C.page, anchor: 'end', max: wide });
   });
   if (!columns.length) out += fitted(moment.title, 22, 110, 316, 196, [36, 28, 22, 18, 15], {});
   out += rect(4, 348, 352, 98, C.page) + path('M4 348H356', 'none', 'stroke="#666666" stroke-width="1" stroke-dasharray="4 3"');
@@ -54,21 +73,22 @@ const keepsake = (L, style, surround) => {
   return out;
 };
 
-const keepsakeDocument = (L, style) => `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 ${KEEP.w} ${KEEP.h}">${keepsake(L, style, C.ink)}</svg>`;
+const keepsakeDocument = (L, style, artistMetric = 'count', attendance = null) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 ${KEEP.w} ${KEEP.h}">${keepsake(L, style, C.ink, artistMetric, attendance)}</svg>`;
 
 SCENES.keep = {
-  say: (L, style) => {
+  say: (L, style, _slot, artistMetric = 'count', attendance = null) => {
     const ja = L === 'ja';
-    const line = (x, unit) => `${x.name}${x.n > 1 ? ` ${x.n}${unit}` : ''}`;
-    const column = (ranking, unit) => { const { rows, tied } = ticketRanking(ranking); return [...rows.map((x) => line(x, unit)), ...(tied ? [tiedText(tied, rows[0].n > 1, ja)] : [])]; };
-    const names = [...column(FACTS.top.artists, ja ? '件' : ' events'), ...column(FACTS.top.venues, ja ? '日' : ' dates')];
+    const line = (x, unit) => `${x.name}${x.label ? ` ${x.label}` : x.n > 1 ? ` ${x.n}${unit}` : ''}`;
+    const column = (ranking, unit) => { const { rows, tied } = ranking; return [...rows.map((x) => line(x, unit)), ...(tied ? [tiedText(tied, rows[0].n > 1, ja)] : [])]; };
+    const artistRank = artistMetric === 'rate' && attendance?.rows?.length ? rateRanking(attendance) : ticketRanking(FACTS.favorites.length ? FACTS.top.favArtists : FACTS.top.artists);
+    const names = [...column(artistRank, ja ? '件' : ' events'), ...column(ticketRanking(FACTS.top.venues), ja ? '日' : ' dates')];
     if (!names.length) names.push(FACTS.moments[0].title);
-    const fav = FACTS.favoritesOnly ? (ja ? '（お気に入りのみ）' : ' (favorites only)') : '';
-    return `${ja ? '記念チケット' : 'Memorial ticket'}${fav}: ${names.join(ja ? '、' : ', ')}. ${ja ? `登録${FACTS.events}件、登録日は${FACTS.dates}日` : `${FACTS.events} ${plural(FACTS.events, 'event', 'events')} logged, ${FACTS.dates} ${plural(FACTS.dates, 'date', 'dates')}`}. ${factSentence(L, style)}`;
+    return `${ja ? '記念チケット' : 'Memorial ticket'}: ${names.join(ja ? '、' : ', ')}. ${ja ? `登録${FACTS.events}件、登録日は${FACTS.dates}日` : `${FACTS.events} ${plural(FACTS.events, 'event', 'events')} logged, ${FACTS.dates} ${plural(FACTS.dates, 'date', 'dates')}`}. ${factSentence(L, style)}`;
   },
-  draw: (b, L, { m, style }) => {
+  draw: (b, L, { m, style, artistMetric, attendance }) => {
     const drop = spring((b - m.items[0]) * TIMELINE.beat, 150, 20);
-    const card = group('translate(18 58) scale(0.9)', keepsake(L, style, C.blue));
+    const card = group('translate(18 58) scale(0.9)', keepsake(L, style, C.blue, artistMetric, attendance));
     return field(C.blue) + rect(0, 467, W, 173, C.ink) + group(about(180, 260, 1, lerp(-9, 0, drop), 0, lerp(-540, 0, drop)), card);
   }
 };

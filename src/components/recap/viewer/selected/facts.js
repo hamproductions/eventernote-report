@@ -1,4 +1,3 @@
-const TYPE_RULES = { dates: 5, hops: 3, listed: 0.8, single: 0.5 };
 const isWorkday = (iso) => {
   const day = new Date(iso).getUTCDay();
   const md = iso.slice(5);
@@ -37,11 +36,22 @@ const normalizeLog = ({ handle = '', year, events = [], favorites = [] }) => {
 };
 
 const deriveFacts = (log) => {
-  const { handle, year, rows } = normalizeLog(log);
+  const { handle, year, rows, favorites } = normalizeLog(log);
   const records = { intro: rows.map((e) => e.id) };
   const allDates = datesOf(rows);
-  const facts = { handle, year, events: rows.length, dates: allDates.length, favoritesOnly: Boolean(log.favoritesOnly), records };
+  const facts = { handle, year, events: rows.length, dates: allDates.length, favoritesOnly: Boolean(log.favoritesOnly), favorites: [...favorites], records };
   if (!rows.length) return facts;
+  if (Array.isArray(log.favorites)) {
+    let withFav = 0;
+    let withoutFav = 0;
+    let unknown = 0;
+    for (const e of rows) {
+      if (!e.actors.length) unknown += 1;
+      else if (e.actors.some((a) => favorites.has(a.name) || favorites.has(a.id))) withFav += 1;
+      else withoutFav += 1;
+    }
+    facts.favSplit = { withFav, withoutFav, unknown, total: rows.length };
+  }
   const ids = (list) => list.map((e) => e.id);
   const days = groupBy(rows, (e) => e.date);
   const monthsCount = Array(12).fill(0);
@@ -88,14 +98,20 @@ const deriveFacts = (log) => {
     const list = busy[0];
     const prefix = sharedStart(list.map((e) => e.title));
     const label = list.every((e) => e.title === list[0].title) ? list[0].title : labelOf(prefix).replace(/[第回部]$/, '').trim();
+    const suffixes = label ? list.slice(0, 6).map((e) => {
+      const rest = tidy(e.title.slice(prefix.length)).replace(/^[\s\-:：・/]+/, '');
+      return rest.length >= 2 ? rest : e.title;
+    }) : list.slice(0, 6).map((e) => e.title);
     facts.peak = {
       date: list[0].date, count: list.length, performer: common(list), title: label,
       place: list.every((e) => e.venueId && e.venueId === list[0].venueId) ? list[0].venue : '',
       strips: Math.min(6, list.length), more: Math.max(0, list.length - 6),
-      labels: list.slice(0, 6).map((e) => e.title)
+      labels: list.slice(0, 6).map((e) => e.title),
+      suffixes
     };
     records.day = ids(list);
   }
+  facts.multiEventDays = busy.length;
 
   const hops = [...days.values()].map((list) => [...groupBy(list.filter((e) => e.venueId), (e) => e.venueId).values()])
     .filter((places) => places.length > 1)
@@ -221,19 +237,51 @@ const deriveFacts = (log) => {
   }
 
   const listed = rows.filter((e) => e.actors.length);
-  if (artists[0]?.events > 1 && facts.dates >= TYPE_RULES.dates && listed.length / rows.length >= TYPE_RULES.listed) {
-    const { workdays = 0, daysOff = 0 } = facts.timing ?? {};
-    facts.type = { when: workdays > daysOff ? 'weekday' : daysOff > workdays ? 'weekend' : '', hops: hops.length, hopper: hops.length >= TYPE_RULES.hops, single: artists[0].events / listed.length >= TYPE_RULES.single, lead: artists[0].name, leadEvents: artists[0].events, listed: listed.length, dates: facts.dates, ...facts.timing };
-    records.style = ids(rows);
+  const favArtists = artists.filter((a) => favorites.has(a.name) || favorites.has(a.id));
+  const identityArtists = favorites.size ? favArtists : artists.slice(0, 5);
+  const appearances = identityArtists.reduce((sum, a) => sum + a.events, 0);
+  const diversity = appearances ? 1 - identityArtists.reduce((sum, a) => sum + (a.events / appearances) ** 2, 0) : 0;
+  let overlap = 0;
+  let pairs = 0;
+  for (let i = 0; i < identityArtists.length; i++) for (let j = i + 1; j < identityArtists.length; j++) {
+    const a = new Set(identityArtists[i].rows.map((e) => e.id));
+    const b = new Set(identityArtists[j].rows.map((e) => e.id));
+    const both = [...a].filter((id) => b.has(id)).length;
+    overlap += both / (a.size + b.size - both);
+    pairs++;
   }
+  const turnover = pairs ? 1 - overlap / pairs : 0;
+  const identityCutoff = `${year}${log.comparisonCutoff?.slice(4) || '-12-31'}`;
+  const elapsedDays = Math.max(1, Math.round((Date.parse(identityCutoff) - Date.parse(`${year}-01-01`)) / DAY) + 1);
+  facts.type = {
+    events: rows.length,
+    dates: facts.dates,
+    multiEventDays: busy.length,
+    weekdayEvents: facts.weekday?.events ?? 0,
+    hops: hops.length,
+    listed: listed.length,
+    uniqueArtists: identityArtists.length,
+    diversity,
+    turnover,
+    ddScore: diversity * turnover,
+    elapsedDays,
+    activeShare: facts.dates / elapsedDays,
+    lead: identityArtists[0]?.name ?? '',
+    leadEvents: identityArtists[0]?.events ?? 0,
+    topShare: listed.length && identityArtists[0] ? identityArtists[0].events / listed.length : 0,
+    ...(facts.timing ?? {})
+  };
+  records.style = ids(rows);
 
   facts.places = derivePlaces(rows, log.places);
+  facts.travel = deriveTravel(rows, log.places, log.home);
   if (facts.places) records.places = facts.places.ids;
 
   facts.moments = spaced(rows, 11).map((e) => ({ id: e.id, title: e.title, date: e.date, venue: e.venue, performers: e.actors.map((a) => a.name) }));
-  const ranked = (list) => ({ rows: list.slice(0, 5).map((x) => ({ ...x, rank: 1 + list.filter((y) => y.n > x.n).length })), tied: list.slice(5).filter((x) => x.n === list[4].n).length });
+  const ranked = (list) => ({ rows: list.slice(0, 5).map((x) => ({ ...x, rank: 1 + list.filter((y) => y.n > x.n).length })), tied: list.length > 5 ? list.slice(5).filter((x) => x.n === list[4].n).length : 0 });
   facts.top = {
     artists: ranked(artists.map((a) => ({ name: a.name, n: a.events }))),
+    favArtists: ranked(favArtists.map((a) => ({ name: a.name, n: a.events }))),
     venues: ranked(venues.map((v) => ({ name: v.list[0].venue, n: v.dates.length })))
   };
   return facts;

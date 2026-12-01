@@ -34,9 +34,9 @@ const renderPage = (index, local, o) => {
   const b = beatsAt(local);
   const m = page.marks;
   const exit = page.wait ? 0 : easeIn(seg(b, page.beats - 1, page.beats - 0.45));
-  const scene = sceneFor(page).draw(b, o.locale, { m, style: o.style, exit, slot: page.id });
+  const scene = sceneFor(page).draw(b, o.locale, { m, style: o.style, exit, slot: page.id, artistMetric: o.artistMetric, attendance: o.attendance });
   const progress = clamp(local / page.duration);
   return field(C.ink) + scene + blackout(b, m) + chrome(index, progress, o.locale, o.muted);
 };
 
-const describePage = (index, locale, style) => sceneFor(PAGES[index]).say(locale, style, PAGES[index].id);
+const describePage = (index, locale, style, artistMetric, attendance) => sceneFor(PAGES[index]).say(locale, style, PAGES[index].id, artistMetric, attendance);

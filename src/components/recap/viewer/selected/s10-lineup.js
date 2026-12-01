@@ -17,11 +17,20 @@ SCENES.lineup = {
     });
     const heights = rows.map((row) => Math.max(...row.names.map((lines) => lines.length)) * row.size * 1.15 + 12);
     const natural = heights.reduce((sum, h) => sum + h, 0);
-    const squeeze = Math.min(1, 476 / natural);
-    const spare = Math.max(0, 476 - natural) / rows.length;
+    const split = FACTS.favSplit;
+    const topY = split ? 136 : 108;
+    const availH = 584 - topY;
+    const squeeze = Math.min(1, availH / natural);
+    const spare = Math.max(0, availH - natural) / rows.length;
     let out = field(C.blue);
-    out += flat(ja ? `${FACTS.year} 今年のラインナップ` : `Your ${FACTS.year} lineup`, 180, 94, ja ? 28 : 40, { max: 324 });
-    let y = 108;
+    out += flat(ja ? `${FACTS.year} 今年のラインナップ` : `Your ${FACTS.year} lineup`, 180, 92, ja ? 26 : 36, { max: 324 });
+    if (split) {
+      const parts = ja
+        ? [`お気に入り出演 ${split.withFav}件`, `その他 ${split.withoutFav}件`, ...(split.unknown ? [`不明 ${split.unknown}件`] : [])]
+        : [`With favorites ${split.withFav}`, `Other ${split.withoutFav}`, ...(split.unknown ? [`Unknown ${split.unknown}`] : [])];
+      out += rect(12, 102, W - 24, 26, C.ink) + txt(parts.join(' · '), 180, 119, 12, { f: 'ui', fill: C.cyan, anchor: 'middle', max: 320 });
+    }
+    let y = topY;
     let index = 0;
     rows.forEach((row, r) => {
       const height = heights[r] * squeeze + spare;

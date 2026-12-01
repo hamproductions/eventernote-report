@@ -98,3 +98,7 @@
     padding: 8px 16px;
   }
 }
+
+.recap-shell[data-viewing="true"] { height: 100dvh; min-height: 0; overflow: hidden; padding: 0; gap: 0; }
+.recap-shell[data-viewing="true"] > :not(.recap-player) { display: none; }
+.recap-shell[data-viewing="true"] .recap-player { height: 100dvh; max-height: none; border-radius: 0; }

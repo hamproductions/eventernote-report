@@ -148,13 +148,21 @@ export function RecapPage() {
         setViewerReady(true);
       } else if (event.data?.type === 'recap:loaded') {
         setViewerLoaded(true);
+      } else if (event.data?.type === 'recap:retry-places') {
+        venues.retry();
+      } else if (event.data?.type === 'recap:retry-comparison') {
+        previous.retry();
+      } else if (event.data?.type === 'recap:reset') {
+        setEntered(false);
+        setViewerReady(false);
+        setViewerLoaded(false);
       } else if (event.data?.type === 'recap:retry-attendance') {
         attendance.retry();
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [attendance.retry]);
+  }, [attendance.retry, venues.retry, previous.retry]);
 
   useEffect(() => {
     if (!viewerReady || !loaded || !normalized || !iframeRef.current?.contentWindow) return;
@@ -185,6 +193,11 @@ export function RecapPage() {
       window.location.origin
     );
   }, [viewerReady, attendance.status, attendance.loaded, attendance.total, attendance.failed, attendance.rows]);
+
+  useEffect(() => {
+    if (!viewerReady || !iframeRef.current?.contentWindow) return;
+    iframeRef.current.contentWindow.postMessage({ type: 'recap:context', placesFailed: venues.failed > 0, comparisonFailed: Boolean(previous.error) }, window.location.origin);
+  }, [viewerReady, venues.failed, previous.error]);
 
   const toggleLocale = () => {
     const next: Locale = locale === 'ja' ? 'en' : 'ja';
@@ -333,7 +346,7 @@ export function RecapPage() {
   }
 
   return (
-    <div className="recap-shell">
+    <div className="recap-shell" data-viewing={Boolean(loaded && !loading && !error && !favorites.isError && normalized?.elapsedCount)}>
       <header className="recap-nav" style={{ width: '100%', maxWidth: '440px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <a href={`/?user=${encodeURIComponent(activeUserId)}`} style={{ color: activePalette.cyan, fontWeight: 700, textDecoration: 'none', fontSize: '13px' }}>

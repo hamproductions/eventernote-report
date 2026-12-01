@@ -16,12 +16,14 @@ SCENES.busiestWeek = {
     let out = field(C.ink);
     out += fade(arrive(b, 0, 0.5), txt(ja ? 'いちばん濃かった7日間' : 'YOUR BUSIEST 7 DAYS', 18, 82, 13.5, { f: 'ui', fill: C.cyan, max: 324 }));
     out += fade(arrive(b, 0.4, 0.5), txt(spanText(w.dates, L), 18, 126, 30, { f: ja ? 'jp' : 'num', fill: C.white, max: 216 }));
-    out += stamp(b, m.land, 294, 108, flat(String(w.count), 312, 132, 68, { anchor: 'end', fill: C.white, max: 88 }) + txt(ja ? '件' : 'x', 316, 130, 20, { f: ja ? 'jp' : 'num', fill: C.cyan }));
+    const lit = b < m.items[0] ? 0 : Math.min(7, 1 + Math.floor(seg(b, m.items[0], m.items[1]) * 6));
+    const runningCount = b >= m.land ? w.count : counts.slice(0, lit).reduce((sum, n) => sum + n, 0);
+    out += fade(arrive(b, m.items[0], 0.3), flat(String(runningCount), 312, 132, 68, { anchor: 'end', fill: C.white, max: 88 }) + txt(ja ? '件' : 'x', 316, 130, 20, { f: ja ? 'jp' : 'num', fill: C.cyan }));
     out += rect(12, 148, W - 24, 124, C.text);
     counts.forEach((n, i) => {
       const iso = addDays(startIso, i);
       const x = 22 + i * 46;
-      const barH = (n / peak) * 68 * arrive(b, 0.6 + i * 0.25, 0.5);
+      const barH = (n / peak) * 68 * arrive(b, spread(m.items, 7, i), 0.35);
       out += rect(x, 232 - barH, 34, barH, n === peak ? C.cyan : C.blue);
       if (n > 0) out += txt(String(n), x + 17, 226 - barH, 13, { f: 'num', fill: C.white, anchor: 'middle' });
       out += txt(String(Number(iso.slice(8))), x + 17, 254, 13, { f: 'num', fill: C.page, anchor: 'middle' });

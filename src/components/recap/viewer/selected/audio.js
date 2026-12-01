@@ -1,4 +1,4 @@
-const sound = { context: null, buffers: null, music: null, level: null, effects: [] };
+const sound = { context: null, buffers: null, music: null, level: null, output: null, effects: [] };
 
 const stopEffects = () => {
   for (const source of sound.effects.splice(0)) source.stop();
@@ -21,7 +21,7 @@ const playEffect = (cue, when) => {
     level.gain.setValueAtTime(cue.gain, when + cue.length * 0.75);
     level.gain.linearRampToValueAtTime(0, when + cue.length);
   }
-  source.connect(level).connect(sound.context.destination);
+  source.connect(level).connect(sound.output);
   source.start(when);
   if (cue.length) source.stop(when + cue.length + 0.02);
   sound.effects.push(source);
@@ -63,14 +63,14 @@ const startMusic = () => {
   source.buffer = sound.buffers.music;
   source.loop = true;
   source.loopEnd = Math.min(TIMELINE.loop, source.buffer.duration);
-  source.connect(sound.level).connect(sound.context.destination);
+  source.connect(sound.level).connect(sound.output);
   source.start(sound.context.currentTime + 0.03, (current().start + state.local) % TIMELINE.loop);
   sound.music = source;
   scheduleDuck();
 };
 
 const decode = async () => Object.fromEntries(await Promise.all(Object.entries(AUDIO).map(async ([name, uri]) => {
-  const response = await fetch(uri);
+  const response = await fetch(uri, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error(`Audio returned HTTP ${response.status}`);
   return [name, await sound.context.decodeAudioData(await response.arrayBuffer())];
 })));
@@ -79,6 +79,15 @@ const unlockSound = async () => {
   if (!state.muted) {
     try {
       sound.context ??= new AudioContext();
+      if (!sound.output) {
+        sound.output = sound.context.createDynamicsCompressor();
+        sound.output.threshold.value = -8;
+        sound.output.knee.value = 6;
+        sound.output.ratio.value = 8;
+        sound.output.attack.value = 0.003;
+        sound.output.release.value = 0.18;
+        sound.output.connect(sound.context.destination);
+      }
       await sound.context.resume();
       sound.buffers ??= await decode();
     } catch {

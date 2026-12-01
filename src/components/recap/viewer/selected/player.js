@@ -7,17 +7,17 @@ const remember = (key, value) => {
   try { localStorage.setItem(key, value); } catch { return; }
 };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const state = { page: 0, local: 0, locale: 'ja', theme: 'eventernote', style: DEFAULT_STYLE, artistMetric: 'count', attendance: null, muted: stored('recap-muted') === 'true', started: false, ready: false, paused: reducedMotion.matches, last: 0, holding: false, sheet: false, picker: false, metricOnly: false, base: 0, key: '' };
+const state = { page: 0, local: 0, locale: 'ja', theme: 'eventernote', style: DEFAULT_STYLE, artistMetric: 'count', attendance: null, muted: stored('recap-muted') === 'true', started: false, ready: false, paused: reducedMotion.matches, last: 0, holding: false, sheet: false, about: false, picker: false, metricOnly: false, base: 0, key: '' };
 const $ = (selector) => document.querySelector(selector);
 
 const UI = {
-  ja: { records: '一覧を見る', recordsAria: (n) => `イベント一覧を見る（${n}件）`, resume: '▶ 再開', close: '閉じる', save: '画像を保存', share: 'シェア', replay: '最初から', saved: '画像を保存しました。', failed: '画像を作れませんでした。もう一度お試しください。', audio: '音声を再生できません。ミュートで続けます。', shareFailed: '共有できませんでした。画像を保存してください。', heading: (n) => `このページのイベント ${n}件`, pickerTitle: 'チケットに載せる記録を選ぶ', change: '載せる記録', title: `Eventernote ${FACTS.year}まとめ`, lead: ['Eventernote', 'まとめ'], start: 'はじめる', loading: '読み込み中', none: 'この年のイベントがありません', credits: '出典・音源', source: (n) => `公開イベノ登録 ${n}件。登録は来場の記録ではありません。`, music: '音楽「Bit Quest」Kevin MacLeod（incompetech.com）、CC BY 4.0。一部を抜粋し、音量を調整。効果音：Kenney（CC0）。', switch: 'Switch to English', previous: '前のページ', next: '次のページ', sound: '音声' },
-  en: { records: 'Events', recordsAria: (n) => `Browse ${n} source ${plural(n, 'event', 'events')}`, resume: '▶ Resume', close: 'Close', save: 'Save image', share: 'Share', replay: 'Replay', saved: 'Image saved.', failed: 'Could not create the image. Try again.', audio: 'Audio could not play. Continuing muted.', shareFailed: 'Sharing failed. Save the image instead.', heading: (n) => `${n} source ${plural(n, 'event', 'events')}`, pickerTitle: 'Pick a stat for your ticket', change: 'Ticket stat', title: `Eventernote ${FACTS.year} Recap`, lead: ['Eventernote', 'Recap'], start: 'Start', loading: 'Loading', none: 'No events logged this year', credits: 'Sources and audio', source: (n) => `${n} public Eventernote ${plural(n, 'entry', 'entries')}. Entries are not attendance records.`, music: 'Music: “Bit Quest” by Kevin MacLeod (incompetech.com), CC BY 4.0, excerpted with volume adjusted. Sound effects: Kenney, CC0.', switch: '日本語に切り替える', previous: 'Previous page', next: 'Next page', sound: 'Sound' }
+  ja: { records: '一覧を見る', recordsAria: (n) => `イベント一覧を見る（${n}件）`, resume: '▶ 再開', close: '閉じる', about: '情報', save: '保存', share: 'シェア', replay: 'もう一度', saved: '画像を保存しました。', failed: '画像を作れませんでした。もう一度お試しください。', audio: '音声を再生できません。ミュートで続けます。', shareFailed: '共有できませんでした。画像を保存してください。', heading: (n) => `このページのイベント ${n}件`, pickerTitle: 'チケットに載せる記録を選ぶ', change: '載せる記録', title: `Eventernote ${FACTS.year}まとめ`, lead: ['Eventernote', 'まとめ'], start: 'はじめる', loading: '読み込み中', none: 'この年のイベントがありません', credits: '出典・音源', source: (n) => `公開イベノ登録 ${n}件。登録は来場の記録ではありません。`, music: '音楽：魔王魂「シャイニングスター」カラオケ版（森田交一）。効果音：Kenney（CC0）。', switch: 'Switch to English', previous: '前のページ', next: '次のページ', sound: '音声' },
+  en: { records: 'Events', recordsAria: (n) => `Browse ${n} source ${plural(n, 'event', 'events')}`, resume: '▶ Resume', close: 'Close', about: 'About', save: 'Save', share: 'Share', replay: 'Replay', saved: 'Image saved.', failed: 'Could not create the image. Try again.', audio: 'Audio could not play. Continuing muted.', shareFailed: 'Sharing failed. Save the image instead.', heading: (n) => `${n} source ${plural(n, 'event', 'events')}`, pickerTitle: 'Pick a stat for your ticket', change: 'Ticket stat', title: `Eventernote ${FACTS.year} Recap`, lead: ['Eventernote', 'Recap'], start: 'Start', loading: 'Loading', none: 'No events logged this year', credits: 'Sources and audio', source: (n) => `${n} public Eventernote ${plural(n, 'entry', 'entries')}. Entries are not attendance records.`, music: 'Music: Shining Star instrumental by Koichi Morita / Maou Damashii. Sound effects: Kenney, CC0.', switch: '日本語に切り替える', previous: 'Previous page', next: 'Next page', sound: 'Sound' }
 };
 
 const current = () => PAGES[state.page];
 const settledTime = () => Math.min(current().duration - 0.05, timeAt(current().marks.settled + 2));
-const modalOpen = () => state.sheet || state.picker;
+const modalOpen = () => state.sheet || state.picker || state.about;
 const running = () => state.started && !state.paused && !state.holding && !modalOpen() && !document.hidden;
 
 const label = (selector, text) => {
@@ -35,7 +35,7 @@ const syncControls = () => {
   document.documentElement.lang = state.locale;
   document.title = t.title;
   $('h1').textContent = t.title;
-  $('#credits').textContent = t.credits;
+  syncAbout();
   $('#source').textContent = t.source(FACTS.events);
   $('#music').textContent = t.music;
   $('#year').textContent = FACTS.year;
@@ -55,9 +55,7 @@ const syncControls = () => {
   }
   $('#resume').hidden = !state.started || !state.paused || modalOpen() || Boolean(wait);
   label('#resume', t.resume);
-  label('#save', t.save);
-  label('#share', t.share);
-  label('#replay', t.replay);
+  for (const id of ['share', 'save', 'replay', 'about']) iconLabel(id, t[id]);
   label('#close', t.close);
   label('#picker-close', t.close);
   $('#locale').setAttribute('aria-label', t.switch);
@@ -65,7 +63,7 @@ const syncControls = () => {
   $('#mute').setAttribute('aria-pressed', String(!state.muted));
   $('#prev').setAttribute('aria-label', t.previous);
   $('#next').setAttribute('aria-label', t.next);
-  label('#change', t.change);
+  $('#change').setAttribute('aria-label', t.change);
   $('#keepbar').hidden = id !== 'keep';
   $('#change').hidden = id !== 'keep' || Object.keys(STYLES).length < 2;
   for (const zone of ['#prev', '#next']) $(zone).hidden = !state.started;
@@ -76,12 +74,13 @@ const render = () => {
   if (!FACTS.events) return;
   const total = Math.round(current().duration * TIMELINE.fps);
   const frame = Math.min(total - 1, Math.round(state.local * TIMELINE.fps)) / TIMELINE.fps;
-  const key = `${state.page}|${frame}|${state.locale}|${state.theme}|${state.style}|${state.artistMetric}|${JSON.stringify(state.attendance)}|${state.muted}`;
+  const height = current().id === 'keep' ? $('#stage').clientHeight / $('#stage').clientWidth * 360 : 640;
+  const key = `${height}|${state.page}|${frame}|${state.locale}|${state.theme}|${state.style}|${state.artistMetric}|${JSON.stringify(state.attendance)}|${state.muted}`;
   if (key === state.key) return;
   state.key = key;
   const svg = $('#stage');
-  svg.setAttribute('viewBox', current().id === 'keep' ? '0 0 360 467' : '0 0 360 640');
-  svg.innerHTML = renderPage(state.page, frame, { locale: state.locale, muted: state.muted, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance });
+  svg.setAttribute('viewBox', `0 0 360 ${height}`);
+  svg.innerHTML = renderPage(state.page, frame, { locale: state.locale, muted: state.muted, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height });
   updateMetricEdit();
   svg.setAttribute('aria-label', describePage(state.page, state.locale, state.style, state.artistMetric, state.attendance));
 };
@@ -112,7 +111,7 @@ const navigate = (direction) => {
 };
 
 const setModalInert = (activeDialog) => {
-  for (const el of [...$('#device').children, $('footer')]) {
+  for (const el of [...$('#device').children]) {
     el.inert = Boolean(activeDialog) && el !== activeDialog;
   }
 };
@@ -201,7 +200,9 @@ const downloadTicket = (blob, name) => {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  $('#status').textContent = UI[state.locale].saved;
+  const message = UI[state.locale].saved;
+  $('#status').textContent = message;
+  setTimeout(() => { if ($('#status').textContent === message) $('#status').textContent = ''; }, 2400);
 };
 
 const save = async () => {
@@ -232,13 +233,13 @@ const share = async () => {
 const start = async () => {
   if (!state.ready || !FACTS.events || state.started) return;
   $('#start').disabled = true;
-  const audioReady = unlockSound();
+  label('#start', UI[state.locale].loading);
+  await unlockSound();
   refreshPlaces();
   refreshPages();
   state.started = true;
   goTo(state.page);
   $('#next').focus({ preventScroll: true });
-  await audioReady;
   rebase();
 };
 
@@ -295,7 +296,10 @@ const tick = (now) => {
 bindZone($('#prev'));
 bindZone($('#next'));
 $('#metric-edit').addEventListener('click', () => openPicker(true, true));
-window.addEventListener('resize', updateMetricEdit);
+window.addEventListener('resize', () => { state.key = ''; render(); });
+$('#about').addEventListener('click', () => openAbout(true));
+$('#about-close').addEventListener('click', () => openAbout(false));
+$('#switch-user').addEventListener('click', () => window.parent.postMessage({ type: 'recap:reset' }, location.origin));
 $('#change').addEventListener('click', () => openPicker(true));
 $('#picker-close').addEventListener('click', () => openPicker(false));
 $('#metric-count').addEventListener('click', () => {
@@ -328,9 +332,10 @@ document.addEventListener('keydown', (event) => {
   if (onZone(event)) event.preventDefault();
   if (!state.started || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
   if (modalOpen()) {
-    const dialog = state.sheet ? $('#sheet') : $('#picker');
+    const dialog = state.sheet ? $('#sheet') : state.about ? $('#about-sheet') : $('#picker');
     if (event.key === 'Escape') {
       if (state.sheet) openSheet(false);
+      else if (state.about) openAbout(false);
       else openPicker(false);
     } else if (event.key === 'Tab') {
       const items = [...dialog.querySelectorAll('button, a[href]')].filter((item) => !item.disabled && item.getClientRects().length);
@@ -390,7 +395,10 @@ window.setArtistMetric = (metric) => {
 };
 window.addEventListener('message', (event) => {
   if (event.origin !== location.origin || event.source !== window.parent) return;
-  if (event.data?.type === 'recap:attendance') {
+  if (event.data?.type === 'recap:context') {
+    aboutContext = event.data;
+    syncAbout();
+  } else if (event.data?.type === 'recap:attendance') {
     state.attendance = event.data.attendance;
     syncMetricPicker();
     if (state.artistMetric === 'rate' && current().id === 'keep' && !modalOpen()) render();
@@ -414,8 +422,9 @@ window.seekPage = (page, seconds) => {
   refreshPlaces();
   refreshStandout(state.attendance);
   const index = typeof page === 'string' ? PAGES.findIndex((p) => p.id === page) : page;
-  Object.assign(state, { page: clamp(index, 0, PAGES.length - 1), paused: true, holding: false, sheet: false, picker: false, muted: true, started: true });
+  Object.assign(state, { page: clamp(index, 0, PAGES.length - 1), paused: true, holding: false, sheet: false, about: false, picker: false, muted: true, started: true });
   state.local = clamp(seconds ?? settledTime(), 0, current().duration);
+  $('#about-sheet').hidden = true;
   $('#sheet').hidden = true;
   $('#picker').hidden = true;
   setModalInert(null);

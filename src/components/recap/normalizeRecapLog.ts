@@ -25,6 +25,7 @@ export interface RecapViewerLog {
   favoritesOnly: boolean;
   previousEvents?: RecapViewerEvent[];
   comparisonCutoff: string;
+  cutoffDate: string;
   places?: Record<string, { address: string }>;
 }
 
@@ -96,6 +97,7 @@ export function normalizeRecapLog(
       favorites: [...favoriteSet],
       favoritesOnly: options.favoritesOnly ?? false,
       previousEvents: options.previousEvents && normalizeRecapLog(userId, options.previousEvents, year - 1, `${year - 1}${cutoffDate.slice(4)}`, { favorites: [...favoriteSet], favoritesOnly: options.favoritesOnly }).log.events,
+      cutoffDate,
       comparisonCutoff: `${year - 1}${cutoffDate.slice(4)}`,
       places: options.places,
     },

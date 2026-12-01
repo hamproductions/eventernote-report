@@ -25,11 +25,11 @@ const spread = (range, count, i) => (range.length < 2 || count < 2 ? range[0] : 
 
 const cuesFor = (page) => {
   const m = page.marks;
-  const ticks = page.id === 'day' && FACTS.peak ? FACTS.peak.strips - 1 : 0;
+  const ticks = page.id === 'day' && FACTS.peak ? FACTS.peak.strips - 1 : page.id === 'streak' && FACTS.streak ? Math.min(FACTS.streak.days, 12) : page.id === 'busiestWeek' ? 7 : page.id === 'month' ? 12 : 0;
   const events = Array.from({ length: ticks }, (_, i) => ['item', spread(m.items, ticks, i)]);
   for (const at of new Set(m.stops ?? [])) if (at !== m.land) events.push(['stop', at]);
   if (m.shut !== undefined) events.push(['shut', m.shut], ...m.kuin.map((at, i) => [`kuin${i}`, at]));
-  if (m.land !== undefined) events.push(['land', m.land]);
+  if (m.land !== undefined) events.push([page.landSound ?? 'land', m.land]);
   return events.flatMap(([kind, beat]) => TIMELINE.sounds[kind].map((sound) => ({
     ...sound,
     kind,
@@ -44,7 +44,7 @@ const renderPage = (index, local, o) => {
   const b = beatsAt(local);
   const m = page.marks;
   const exit = page.wait ? 0 : easeIn(seg(b, page.beats - 1, page.beats - 0.45));
-  const scene = sceneFor(page).draw(b, o.locale, { m, style: o.style, exit, slot: page.id, artistMetric: o.artistMetric, attendance: o.attendance });
+  const scene = sceneFor(page).draw(b, o.locale, { m, style: o.style, exit, slot: page.id, artistMetric: o.artistMetric, attendance: o.attendance, height: o.height });
   const progress = clamp(local / page.duration);
   return field(C.ink) + scene + blackout(b, m) + chrome(index, progress, o.locale, o.muted);
 };

@@ -8,10 +8,10 @@
 :root{--recap-blue:#007AFF;--recap-cyan:#49AFCD}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;background:#1B1B1B;color:#FFFFFF;font:13px/1.5 system-ui,'Hiragino Sans',sans-serif}
-main{width:min(100%,430px,calc((100dvh - 96px) * .5625))}
+body{margin:0;height:100dvh;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#1B1B1B;color:#FFFFFF;font:13px/1.5 system-ui,'Hiragino Sans',sans-serif}
+main{width:min(100%,430px);height:100dvh}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#device{position:relative;aspect-ratio:9/16;overflow:hidden;border-radius:12px;background:#1B1B1B;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;container-type:inline-size}
+#device{position:relative;height:100%;overflow:hidden;border-radius:12px;background:#1B1B1B;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;container-type:inline-size}
 #stage{display:block;width:100%;height:100%}
 button{position:absolute;border:0;padding:0;margin:0;background:transparent;color:#fff;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid #1B1B1B;outline-offset:-3px;box-shadow:inset 0 0 0 6px #FFFFFF}
@@ -21,12 +21,11 @@ button:disabled{cursor:wait}
 #prev{top:8%;bottom:0;left:0;width:33%}
 #next{top:8%;bottom:0;left:33%;right:0}
 #device[data-page=keep] #next{display:none}
-#device[data-page=keep]{aspect-ratio:auto}
-#device[data-page=keep] #stage{height:auto}
-#metric-edit{width:44px;height:44px;z-index:2;display:grid;place-items:center;color:#1B1B1B}
-#metric-edit svg{width:12px;height:12px}
-#metric-edit:focus-visible,#metric-edit:not(:disabled):hover{outline:none;box-shadow:none}
-#metric-edit:focus-visible svg{outline:2px solid #1B1B1B;outline-offset:3px}
+#device[data-page=keep] #stage{height:calc(100% - 68px - env(safe-area-inset-bottom,0px))}
+#metric-edit,#change{width:44px;height:44px;z-index:2;display:grid;place-items:center;color:#1B1B1B}
+#metric-edit svg,#change svg{width:12px;height:12px}
+#metric-edit:focus-visible,#metric-edit:not(:disabled):hover,#change:focus-visible,#change:not(:disabled):hover{outline:none;box-shadow:none}
+#metric-edit:focus-visible svg,#change:focus-visible svg{outline:2px solid #1B1B1B;outline-offset:3px}
 #locale,#mute{top:calc(4.4% - 22px);width:42px;height:44px}
 #locale{left:calc(80% - 23px)}
 #mute{right:0}
@@ -34,13 +33,13 @@ button:disabled{cursor:wait}
 #records::after{content:attr(data-count);padding:1px 6px;border-radius:10px;background:#333333;color:var(--recap-cyan);font-size:12px;font-weight:800}
 #resume{left:10px;bottom:2px;min-width:88px;height:44px;padding:0 14px;border-radius:18px;background:var(--recap-cyan);color:#1B1B1B;font-weight:800;font-size:12px;z-index:2}
 #device[data-paused=true] #records{left:auto;right:10px;transform:none}
-#keepbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 4% 12px}
-#keepbar button{position:static;min-height:44px;font-weight:700;font-size:12px}
-#share{grid-column:1/-1;background:var(--recap-blue);color:#FFFFFF;font-weight:900;font-size:19px!important}
-#save,#change,#replay{text-decoration:underline;text-underline-offset:4px}
-#sheet,#picker{position:absolute;inset:0;background:#1B1B1B;display:flex;flex-direction:column;padding:56px 14px 12px;user-select:text;-webkit-user-select:text;z-index:3}
-#sheet h2,#picker h2{font-size:15px;margin:0 0 8px}
-#close,#picker-close{top:6px;right:8px;min-width:64px;height:44px;font-weight:700;text-decoration:underline}
+#keepbar{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));background:#1B1B1B;z-index:2}
+#keepbar button{position:static;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:11px;border-radius:6px}
+#keepbar svg{width:20px;height:20px}
+#share{background:var(--recap-blue)}
+#sheet,#picker,#about-sheet{position:absolute;inset:0;background:#1B1B1B;display:flex;flex-direction:column;padding:56px 14px 12px;user-select:text;-webkit-user-select:text;z-index:3}
+#sheet h2,#picker h2,#about-sheet h2{font-size:15px;margin:0 0 8px}
+#close,#picker-close,#about-close{top:6px;right:8px;min-width:64px;height:44px;font-weight:700;text-decoration:underline}
 #list,#picker-list{margin:0;padding:0;list-style:none;overflow-y:auto;flex:1}
 #list li{padding:8px 0;border-top:1px solid #333333}
 #list a{color:#fff;display:block}
@@ -64,19 +63,20 @@ button:disabled{cursor:wait}
 #start{left:5%;right:5%;bottom:8%;min-height:56px;background:#FFFFFF;color:#1B1B1B;font-weight:900;font-size:20px}
 #start:disabled{background:#333333;color:#fff}
 #locale,#mute{z-index:2}
-#status{min-height:1.5em;margin:0;text-align:center}
-footer{max-width:430px;font-size:12px;color:#EFEFF4;text-align:center}
-footer a{color:#fff}
-summary{cursor:pointer;min-height:24px}
+#status{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 12px;border-radius:8px;background:#333333;z-index:4;margin:0;text-align:center}
+#status:empty{display:none}
+#about-content{overflow:auto;line-height:1.7}
+#about-content a{color:var(--recap-cyan)}
+#about-content button{position:static;min-height:44px;text-decoration:underline}
+#about-content nav{display:flex;gap:24px;align-items:center;margin-top:24px}
 body[data-capture]{padding:0;justify-content:flex-start}
-body[data-capture] :is(footer,#status){display:none}
+body[data-capture] #status{display:none}
 body[data-capture] main{width:min(100vw,56.25vh)}
 body[data-capture] #device{border-radius:0}
 @media(max-width:767px){
   body{padding:0;justify-content:flex-start}
   main{width:100%}
   #device{border-radius:0}
-  footer{padding:0 12px 8px}
 }
 </style>
 </head>
@@ -84,16 +84,17 @@ body[data-capture] #device{border-radius:0}
 <main>
   <h1>Eventernote</h1>
   <div id="device">
-    <svg id="stage" viewBox="0 0 360 640" role="img"></svg>
+    <svg id="stage" viewBox="0 0 360 640" preserveAspectRatio="xMidYMin meet" role="img"></svg>
     <button id="prev" type="button" data-direction="-1"></button>
     <button id="next" type="button" data-direction="1"></button>
     <div id="keepbar" hidden>
       <button id="share" type="button"></button>
       <button id="save" type="button"></button>
-      <button id="change" type="button" hidden></button>
       <button id="replay" type="button"></button>
+      <button id="about" type="button"></button>
     </div>
     <button id="metric-edit" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button>
+    <button id="change" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-4-4L4 16z"/></svg></button>
     <button id="records" type="button" hidden></button>
     <button id="resume" type="button" hidden></button>
     <section id="landing">
@@ -118,16 +119,22 @@ body[data-capture] #device{border-radius:0}
       <p id="metric-status" role="status" hidden></p>
       <ul id="picker-list"></ul>
     </div>
+    <section id="about-sheet" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
+      <h2 id="about-title"></h2>
+      <button id="about-close" type="button"></button>
+      <div id="about-content">
+        <p id="about-period"></p>
+        <p id="source"></p>
+        <p id="music"></p>
+        <div id="about-warnings"></div>
+        <p><a href="https://maou.audio/14_shining_star/" target="_blank" rel="noreferrer">Shining Star · 魔王魂</a> · <a id="music-license" href="https://maou.audio/rule/" target="_blank" rel="noreferrer">License</a> · <a href="https://kenney.nl/assets" target="_blank" rel="noreferrer">Kenney · CC0</a></p>
+        <nav><a id="dashboard" target="_top"></a><button id="switch-user" type="button"></button></nav>
+      </div>
+    </section>
   </div>
 </main>
 <p id="status" role="status"></p>
-<footer>
-  <details>
-    <summary id="credits"></summary>
-    <p id="source"></p>
-    <p><span id="music"></span> <a href="https://incompetech.com/music/royalty-free/index.html?Search=Search&amp;isrc=USUAN1500073" target="_blank" rel="noreferrer">Bit Quest</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · <a href="https://kenney.nl/assets" target="_blank" rel="noreferrer">Kenney</a></p>
-  </details>
-</footer>
+
 <script>/*SCRIPT*/</script>
 </body>
 </html>

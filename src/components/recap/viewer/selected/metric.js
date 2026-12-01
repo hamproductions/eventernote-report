@@ -49,6 +49,7 @@ const syncMetricPicker = () => {
 };
 
 const updateMetricEdit = () => {
+  updateStatEdit();
   const edit = $('#metric-edit');
   const marker = $('[data-artist-header]');
   edit.hidden = current().id !== 'keep' || !marker;
@@ -59,4 +60,15 @@ const updateMetricEdit = () => {
   edit.style.top = `${box.top - device.top + box.height / 2 - 22}px`;
   edit.setAttribute('aria-label', state.locale === 'ja' ? 'イベント数・参戦率を切り替える' : 'Choose event count or attendance rate');
   edit.title = edit.getAttribute('aria-label');
+};
+
+const updateStatEdit = () => {
+  const edit = $('#change');
+  const marker = $('[data-stat-box]');
+  edit.hidden = current().id !== 'keep' || !marker || Object.keys(STYLES).length < 2;
+  if (edit.hidden) return;
+  const box = marker.getBoundingClientRect();
+  const device = $('#device').getBoundingClientRect();
+  edit.style.left = `${box.right - device.left - 36}px`;
+  edit.style.top = `${box.top - device.top - 4}px`;
 };

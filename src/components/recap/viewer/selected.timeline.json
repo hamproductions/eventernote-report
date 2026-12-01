@@ -1,13 +1,12 @@
 {
-  "bpm": 100,
-  "beat": 0.6,
-  "offset": 0.195,
+  "bpm": 158,
+  "beat": 0.379746835443038,
+  "offset": 0.08,
   "fps": 30,
-  "loop": 76.8,
+  "loop": 276.5556,
   "music": {
-    "file": "bit-quest.mp3",
-    "from": 16,
-    "gain": 0.8
+    "file": "shining-star-instrumental.mp3",
+    "gain": 0.32
   },
   "samples": {
     "click": "click_001.ogg",
@@ -22,7 +21,7 @@
     "item": [
       {
         "sample": "click",
-        "gain": 0.14,
+        "gain": 0.12,
         "align": 0.001
       }
     ],
@@ -55,7 +54,7 @@
     "kuin0": [
       {
         "sample": "kyuin",
-        "gain": 4.5,
+        "gain": 1.575,
         "align": 0.097,
         "length": 0.4
       }
@@ -63,7 +62,7 @@
     "kuin1": [
       {
         "sample": "kyuin",
-        "gain": 5.5,
+        "gain": 1.9249999999999998,
         "align": 0.097,
         "length": 0.38,
         "rate": 1.12
@@ -72,7 +71,7 @@
     "kuin2": [
       {
         "sample": "kyuin",
-        "gain": 6.5,
+        "gain": 2.275,
         "align": 0.097,
         "length": 0.38,
         "rate": 1.26
@@ -80,22 +79,43 @@
     ],
     "land": [
       {
+        "sample": "confirm",
+        "gain": 0.18,
+        "align": 0.0002
+      }
+    ],
+    "impact": [
+      {
         "sample": "metal",
-        "gain": 0.65,
+        "gain": 0.34,
         "align": 0.0015
       },
       {
         "sample": "confirm",
-        "gain": 0.5,
+        "gain": 0.2,
+        "align": 0.0002
+      }
+    ],
+    "sweep": [
+      {
+        "sample": "open",
+        "gain": 0.32,
+        "align": 0.147
+      }
+    ],
+    "lock": [
+      {
+        "sample": "confirm",
+        "gain": 0.32,
         "align": 0.0002,
-        "rate": 0.67
+        "rate": 1.12
       }
     ]
   },
   "pages": [
     {
       "id": "intro",
-      "beats": 14,
+      "beats": 24,
       "marks": {
         "land": 1.0,
         "items": [
@@ -103,11 +123,12 @@
           2.8
         ],
         "settled": 4.2
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "artist",
-      "beats": 22,
+      "beats": 28,
       "marks": {
         "shut": 5.5,
         "kuin": [
@@ -124,11 +145,12 @@
         "stops": [
           3.5
         ]
-      }
+      },
+      "landSound": "impact"
     },
     {
       "id": "day",
-      "beats": 18,
+      "beats": 28,
       "marks": {
         "stops": [
           4.2,
@@ -140,11 +162,12 @@
           3.6
         ],
         "settled": 8.0
-      }
+      },
+      "landSound": "impact"
     },
     {
       "id": "multi",
-      "beats": 17,
+      "beats": 28,
       "marks": {
         "land": 6,
         "items": [
@@ -152,11 +175,12 @@
           5.5
         ],
         "settled": 7
-      }
+      },
+      "landSound": "sweep"
     },
     {
       "id": "weekend",
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "land": 5.5,
         "items": [
@@ -164,12 +188,13 @@
           4.5
         ],
         "settled": 6.5
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "busiestWeekend",
       "optional": true,
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "items": [
           1,
@@ -177,11 +202,12 @@
         ],
         "land": 5.5,
         "settled": 6.5
-      }
+      },
+      "landSound": "lock"
     },
     {
       "id": "week",
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "land": 5.5,
         "items": [
@@ -189,12 +215,13 @@
           4
         ],
         "settled": 6.5
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "busiestWeek",
       "optional": true,
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "items": [
           1,
@@ -202,12 +229,13 @@
         ],
         "land": 5.5,
         "settled": 6.5
-      }
+      },
+      "landSound": "lock"
     },
     {
       "id": "streak",
       "optional": true,
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "items": [
           1,
@@ -215,12 +243,13 @@
         ],
         "land": 5.5,
         "settled": 6.5
-      }
+      },
+      "landSound": "lock"
     },
     {
       "id": "weekday",
       "optional": true,
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "items": [
           1,
@@ -228,11 +257,12 @@
         ],
         "land": 5.5,
         "settled": 6.5
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "venue",
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "land": 5.5,
         "items": [
@@ -240,11 +270,12 @@
           4.5
         ],
         "settled": 6.5
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "gap",
-      "beats": 18,
+      "beats": 28,
       "marks": {
         "items": [
           0,
@@ -252,11 +283,12 @@
         ],
         "land": 6.5,
         "settled": 8.5
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "month",
-      "beats": 18,
+      "beats": 28,
       "marks": {
         "items": [
           0.6,
@@ -267,11 +299,12 @@
         ],
         "land": 6.0,
         "settled": 8.2
-      }
+      },
+      "landSound": "lock"
     },
     {
       "id": "lineup",
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "items": [
           1,
@@ -279,12 +312,13 @@
         ],
         "land": 6,
         "settled": 6.5
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "places",
       "optional": true,
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "items": [
           1,
@@ -292,11 +326,12 @@
         ],
         "land": 5.5,
         "settled": 6.5
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "style",
-      "beats": 16,
+      "beats": 24,
       "marks": {
         "items": [
           0.8,
@@ -304,11 +339,12 @@
         ],
         "land": 3,
         "settled": 6
-      }
+      },
+      "landSound": "land"
     },
     {
       "id": "keep",
-      "beats": 12,
+      "beats": 20,
       "wait": true,
       "marks": {
         "land": 1.5,
@@ -316,7 +352,8 @@
           0.5
         ],
         "settled": 3
-      }
+      },
+      "landSound": "sweep"
     }
   ]
 }

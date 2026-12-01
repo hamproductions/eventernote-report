@@ -49,6 +49,7 @@ const syncMetricPicker = () => {
 };
 
 const updateMetricEdit = () => {
+  syncChromeTargets();
   updateStatEdit();
   const edit = $('#metric-edit');
   const marker = $('[data-artist-header]');

@@ -12,9 +12,6 @@
     "click": "click_001.ogg",
     "open": "open_001.ogg",
     "confirm": "confirmation_002.ogg",
-    "kyuin": "highUp.mp3",
-    "down": "lowDown.mp3",
-    "door": "doorClose_000.ogg",
     "metal": "impactMetal_000.ogg"
   },
   "sounds": {
@@ -35,46 +32,6 @@
         "sample": "open",
         "gain": 0.5,
         "align": 0.147
-      }
-    ],
-    "shut": [
-      {
-        "sample": "down",
-        "gain": 1.8,
-        "align": 0.084,
-        "length": 0.45
-      },
-      {
-        "sample": "door",
-        "gain": 0.45,
-        "align": 0.53,
-        "late": 0.45
-      }
-    ],
-    "kuin0": [
-      {
-        "sample": "kyuin",
-        "gain": 1.575,
-        "align": 0.097,
-        "length": 0.4
-      }
-    ],
-    "kuin1": [
-      {
-        "sample": "kyuin",
-        "gain": 1.9249999999999998,
-        "align": 0.097,
-        "length": 0.38,
-        "rate": 1.12
-      }
-    ],
-    "kuin2": [
-      {
-        "sample": "kyuin",
-        "gain": 2.275,
-        "align": 0.097,
-        "length": 0.38,
-        "rate": 1.26
       }
     ],
     "land": [
@@ -115,7 +72,7 @@
   "pages": [
     {
       "id": "intro",
-      "beats": 24,
+      "beats": 18,
       "marks": {
         "land": 1.0,
         "items": [
@@ -128,22 +85,16 @@
     },
     {
       "id": "artist",
-      "beats": 28,
+      "beats": 24,
       "marks": {
-        "shut": 5.5,
-        "kuin": [
-          6.6,
-          7.35,
-          8.1
-        ],
-        "land": 9,
+        "land": 2.4,
         "items": [
-          0,
-          2
+          0.2,
+          1.2
         ],
-        "settled": 12.5,
+        "settled": 4.2,
         "stops": [
-          3.5
+          1.6
         ]
       },
       "landSound": "impact"
@@ -153,15 +104,14 @@
       "beats": 28,
       "marks": {
         "stops": [
-          4.2,
-          5.2
+          4.2
         ],
-        "land": 6.2,
+        "land": 4.5,
         "items": [
           0.8,
           3.6
         ],
-        "settled": 8.0
+        "settled": 6
       },
       "landSound": "impact"
     },
@@ -169,12 +119,12 @@
       "id": "multi",
       "beats": 28,
       "marks": {
-        "land": 6,
+        "land": 4.5,
         "items": [
           0.8,
-          5.5
+          4.2
         ],
-        "settled": 7
+        "settled": 6
       },
       "landSound": "sweep"
     },
@@ -182,12 +132,12 @@
       "id": "weekend",
       "beats": 24,
       "marks": {
-        "land": 5.5,
+        "land": 4.5,
         "items": [
           1,
-          4.5
+          4.2
         ],
-        "settled": 6.5
+        "settled": 6
       },
       "landSound": "land"
     },
@@ -198,10 +148,10 @@
       "marks": {
         "items": [
           1,
-          4.5
+          4.2
         ],
-        "land": 5.5,
-        "settled": 6.5
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "lock"
     },
@@ -209,12 +159,12 @@
       "id": "week",
       "beats": 24,
       "marks": {
-        "land": 5.5,
+        "land": 4.5,
         "items": [
           1,
           4
         ],
-        "settled": 6.5
+        "settled": 6
       },
       "landSound": "land"
     },
@@ -225,10 +175,10 @@
       "marks": {
         "items": [
           1,
-          4.5
+          4.2
         ],
-        "land": 5.5,
-        "settled": 6.5
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "lock"
     },
@@ -239,10 +189,10 @@
       "marks": {
         "items": [
           1,
-          4.5
+          4.2
         ],
-        "land": 5.5,
-        "settled": 6.5
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "lock"
     },
@@ -253,10 +203,10 @@
       "marks": {
         "items": [
           1,
-          4.5
+          4.2
         ],
-        "land": 5.5,
-        "settled": 6.5
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "land"
     },
@@ -264,12 +214,12 @@
       "id": "venue",
       "beats": 24,
       "marks": {
-        "land": 5.5,
+        "land": 4.5,
         "items": [
           2,
-          4.5
+          4.2
         ],
-        "settled": 6.5
+        "settled": 6
       },
       "landSound": "land"
     },
@@ -281,8 +231,8 @@
           0,
           3.5
         ],
-        "land": 6.5,
-        "settled": 8.5
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "land"
     },
@@ -294,11 +244,9 @@
           0.6,
           4.2
         ],
-        "stops": [
-          4.8
-        ],
-        "land": 6.0,
-        "settled": 8.2
+        "stops": [],
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "lock"
     },
@@ -308,10 +256,10 @@
       "marks": {
         "items": [
           1,
-          5.5
+          4.2
         ],
-        "land": 6,
-        "settled": 6.5
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "land"
     },
@@ -322,10 +270,10 @@
       "marks": {
         "items": [
           1,
-          4.5
+          4.2
         ],
-        "land": 5.5,
-        "settled": 6.5
+        "land": 4.5,
+        "settled": 6
       },
       "landSound": "land"
     },

@@ -78,7 +78,8 @@ const deriveFacts = (log) => {
   }
   const artists = [...credits.values()].map((a) => ({ ...a, events: a.rows.length, dates: datesOf(a.rows) }))
     .sort((a, b) => b.events - a.events || b.dates.length - a.dates.length || order(a.id, b.id));
-  const brief = (a) => ({ name: a.name, events: a.events, dates: a.dates });
+  const brief = (a) => ({ name: a.name, events: a.events, dates: a.dates, months: Array.from({ length: 12 }, (_, i) => a.rows.filter(e => Number(e.date.slice(5, 7)) === i + 1).length) });
+  facts.artistRanking = artists.map(brief);
   const common = (list) => artists.find((a) => list.every((e) => e.actors.some((x) => x.id === a.id)))?.name ?? '';
 
   const short = rows.filter((e) => e.title.length <= 40);

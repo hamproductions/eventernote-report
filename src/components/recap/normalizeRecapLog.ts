@@ -60,7 +60,7 @@ export function normalizeRecapLog(
   events: RecapEnhancedEvent[],
   year = 2026,
   todayJstIso = getTodayJstIso(),
-  options: { favorites?: string[]; favoritesOnly?: boolean; previousEvents?: RecapEnhancedEvent[]; places?: Record<string, { address: string }> } = {}
+  options: { favorites?: string[]; favoritesOnly?: boolean; previousEvents?: RecapEnhancedEvent[]; excludedIds?: string[]; places?: Record<string, { address: string }> } = {}
 ): NormalizedRecapResult {
   const yearPrefix = `${year}-`;
   const yearEnd = `${year}-12-31`;
@@ -68,7 +68,8 @@ export function normalizeRecapLog(
   const isPartialYear = todayJstIso < yearEnd;
 
   const inYear = events.filter((e) => typeof e.date === 'string' && e.date.startsWith(yearPrefix));
-  const elapsed = inYear.filter((e) => e.date.slice(0, 10) <= cutoffDate);
+  const excluded = new Set(options.excludedIds ?? []);
+  const elapsed = inYear.filter((e) => e.date.slice(0, 10) <= cutoffDate && !excluded.has(e.href?.match(/\/events\/(\d+)/)?.[1] ?? ''));
 
   const favoriteSet = new Set(options.favorites ?? []);
   const selected = options.favoritesOnly ? elapsed.filter(event => event.artists?.some(name => favoriteSet.has(name))) : elapsed;
@@ -103,7 +104,7 @@ export function normalizeRecapLog(
     },
     totalInYear: inYear.length,
     elapsedCount: normalized.length,
-    futureExcludedCount: inYear.length - elapsed.length,
+    futureExcludedCount: inYear.filter(e => e.date.slice(0, 10) > cutoffDate).length,
     cutoffDate,
     isPartialYear,
   };

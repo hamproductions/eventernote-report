@@ -1,5 +1,7 @@
 let aboutContext = {};
 const ICONS = {
+  'switch-user': '<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m1-14 4 4-4 4m4-4h-7"/>',
+  dashboard: '<path d="M4 20V10m8 10V4m8 16v-7"/>',
   share: '<path d="M12 16V3m-5 5 5-5 5 5M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/>',
   save: '<path d="M12 3v12m-5-5 5 5 5-5M5 16v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>',
   replay: '<path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7"/>',
@@ -34,8 +36,25 @@ const syncAbout = () => {
     p.append(button);
     return p;
   }));
+  if (aboutContext.excludedCount) {
+    const restore = document.createElement('button');
+    restore.type = 'button';
+    restore.textContent = ja ? `除外した${aboutContext.excludedCount}件を戻す` : `Restore ${aboutContext.excludedCount} excluded events`;
+    restore.addEventListener('click', () => window.parent.postMessage({ type: 'recap:restore' }, location.origin));
+    $('#about-warnings').append(restore);
+  }
   $('#about-period').textContent = `${FACTS.year}-01-01 — ${LOG.cutoffDate ?? `${FACTS.year}-12-31`} (JST)`;
-  $('#dashboard').textContent = ja ? 'ダッシュボード' : 'Dashboard';
+  iconLabel('dashboard', ja ? '他の統計' : 'View other stats');
   $('#dashboard').href = `/?user=${encodeURIComponent(FACTS.handle)}`;
-  $('#switch-user').textContent = ja ? 'IDを変更' : 'Change ID';
+  iconLabel('switch-user', ja ? 'ID変更' : 'Change ID');
+};
+
+const syncChromeTargets = () => {
+  const matrix = $('#stage').getScreenCTM();
+  if (!matrix) return;
+  const box = $('#device').getBoundingClientRect();
+  for (const [id, x] of Object.entries({ resume: 228, locale: 284, mute: 340 })) {
+    const button = $(`#${id}`);
+    Object.assign(button.style, { left: `${matrix.e + x * matrix.a - box.left - 22}px`, right: 'auto', top: `${matrix.f + 26 * matrix.d - box.top - 22}px`, width: '44px' });
+  }
 };

@@ -7,7 +7,7 @@ const selected = join(root, 'selected');
 const read = (path: string) => readFile(join(root, path), 'utf8');
 const timeline = JSON.parse(await read('selected.timeline.json'));
 const scenes = (await readdir(selected)).filter(name => /^s[01].*\.js$/.test(name)).sort();
-const modules = ['selected/places.js', 'selected/facts.js', 'primitives.js', 'selected/kit.js', 'selected/palettes.js', 'selected/identity.js', 'selected/wrap.js', 'selected/engine.js', 'selected/moment.js', ...scenes.map(name => `selected/${name}`), 'selected/geo.js', 'selected/audio.js', 'selected/metric.js', 'selected/controls.js', 'selected/player.js'];
+const modules = ['selected/places.js', 'selected/facts.js', 'primitives.js', 'selected/kit.js', 'selected/palettes.js', 'selected/identity.js', 'selected/wrap.js', 'selected/engine.js', 'selected/moment.js', ...scenes.map(name => `selected/${name}`), 'selected/geo.js', 'selected/audio.js', 'selected/metric.js', 'selected/controls.js', 'selected/inline.js', 'selected/player.js'];
 const constants = {
   PALETTES: Object.fromEntries(RECAP_PALETTES.map(({ id, blue, cyan, cyanLight, cyanDeep }) => [id, { blue, cyan, cyanLight, cyanDeep }])),
   AUDIO: Object.fromEntries(Object.entries({ music: timeline.music.file, ...timeline.samples }).map(([key, name]) => [key, `/recap/audio/${name}`])),
@@ -22,6 +22,7 @@ let booted = false;
 window.addEventListener('message', (event) => {
   if (booted || event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'recap:init') return;
   const LOG = event.data.log;
+  const INITIAL = { locale: event.data.locale, theme: event.data.theme };
   if (!LOG || !Array.isArray(LOG.events) || !Number.isInteger(LOG.year)) return;
   booted = true;
   ${body}

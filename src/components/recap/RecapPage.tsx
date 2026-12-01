@@ -8,11 +8,13 @@ import { useRecapArtistAttendance } from './useRecapArtistAttendance';
 import { useRecapVenues } from './useRecapVenues';
 import { parseUserInput } from '~/shared/utils/parseUserInput';
 import { fetchJson } from '~/shared/utils/fetchJson';
+import { captureRecapPage } from './captureRecapPage';
 import { RecapLoading } from './RecapLoading';
 import './recap.css';
 
 const RECAP_YEAR = 2026;
 const EMPTY_EVENTS: RecapViewerEvent[] = [];
+const EMPTY_IDS: string[] = [];
 type Locale = 'ja' | 'en';
 
 const COPY = {
@@ -26,7 +28,7 @@ const COPY = {
     cta: 'まとめを見る',
     langSwitch: 'EN',
     langAria: 'Switch to English',
-    dashboard: '← ダッシュボード',
+    dashboard: '他の統計を見る',
     switchUser: 'IDを変更',
     loading: (id: string) => `${id} の${RECAP_YEAR}年ログを読み込み中…`,
     loadingPrev: '前年との比較を読み込み中…',
@@ -51,7 +53,7 @@ const COPY = {
     cta: 'Get your recap',
     langSwitch: '日本語',
     langAria: '日本語に切り替える',
-    dashboard: '← Dashboard',
+    dashboard: 'View other stats',
     switchUser: 'Switch ID',
     loading: (id: string) => `Loading ${id} (${RECAP_YEAR})…`,
     loadingPrev: 'Loading last year’s comparison…',
@@ -76,6 +78,18 @@ export function RecapPage() {
   const [theme, setTheme] = useState<string>(DEFAULT_PALETTE_ID);
   const [viewerReady, setViewerReady] = useState(false);
   const [viewerLoaded, setViewerLoaded] = useState(false);
+  const [exclusions, setExclusions] = useState<Record<string, string[]>>({});
+  const excludedIds = exclusions[userId ?? ''] ?? EMPTY_IDS;
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const shared = params.get('user') === userId ? params.get('excluded') : null;
+      const saved = JSON.parse(localStorage.getItem(`recap-excluded:${RECAP_YEAR}:${userId}`) ?? '[]');
+      const ids = shared !== null ? shared.split(',').filter(id => /^\d+$/.test(id)).slice(0, 100) : Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [];
+      setExclusions(value => ({ ...value, [userId]: ids }));
+    } catch {}
+  }, [userId]);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const range = useMemo(() => ({ start: `${RECAP_YEAR}-01-01`, end: [getTodayJstIso(), `${RECAP_YEAR}-12-31`].sort()[0] }), []);
   const previousRange = useMemo(() => ({ start: `${RECAP_YEAR - 1}-01-01`, end: `${RECAP_YEAR - 1}${range.end.slice(4)}` }), [range]);
@@ -125,10 +139,11 @@ export function RecapPage() {
   const loading = !!activeUserId && !error && !favorites.isError && (!loaded || favorites.isPending || (!previous.loaded && !previous.error));
 
   const normalized = useMemo(
-    () => (activeUserId ? normalizeRecapLog(activeUserId, events, RECAP_YEAR, getTodayJstIso(), { favorites: favoriteNames, favoritesOnly: false, previousEvents: previous.loaded ? previous.events : undefined }) : null),
-    [activeUserId, events, favoriteNames, previous.loaded, previous.events]
+    () => (activeUserId ? normalizeRecapLog(activeUserId, events, RECAP_YEAR, getTodayJstIso(), { favorites: favoriteNames, favoritesOnly: false, excludedIds, previousEvents: previous.loaded ? previous.events : undefined }) : null),
+    [activeUserId, events, favoriteNames, previous.loaded, previous.events, excludedIds]
   );
 
+  const viewing = Boolean(loaded && !loading && !error && !favorites.isError && normalized?.elapsedCount);
   const attendance = useRecapArtistAttendance(
     activeUserId,
     favoriteList,
@@ -139,6 +154,18 @@ export function RecapPage() {
 
   useEffect(() => { setViewerReady(false); setViewerLoaded(false); }, [activeUserId]);
 
+  const replaceExclusions = (ids: string[]) => {
+    if (!activeUserId) return;
+    try { localStorage.setItem(`recap-excluded:${RECAP_YEAR}:${activeUserId}`, JSON.stringify(ids)); } catch {}
+    const url = new URL(window.location.href);
+    if (ids.length) url.searchParams.set('excluded', ids.join(','));
+    else url.searchParams.delete('excluded');
+    window.history.replaceState({}, '', url);
+    setViewerReady(false);
+    setViewerLoaded(false);
+    setExclusions(value => ({ ...value, [activeUserId]: ids }));
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onMessage = (event: MessageEvent) => {
@@ -148,6 +175,23 @@ export function RecapPage() {
         setViewerReady(true);
       } else if (event.data?.type === 'recap:loaded') {
         setViewerLoaded(true);
+      } else if (event.data?.type === 'recap:locale' && ['ja', 'en'].includes(event.data.locale)) {
+        setLocale(event.data.locale);
+        const url = new URL(window.location.href);
+        url.searchParams.set('lang', event.data.locale);
+        window.history.replaceState({}, '', url);
+      } else if (event.data?.type === 'recap:capture') {
+        const frame = iframeRef.current;
+        const requestId = event.data.requestId;
+        if (frame && typeof requestId === 'string') captureRecapPage(frame).then(blob => {
+          if (frame === iframeRef.current) frame.contentWindow?.postMessage({ type: 'recap:captured', requestId, blob }, window.location.origin);
+        }).catch(() => frame.contentWindow?.postMessage({ type: 'recap:captured', requestId, error: true }, window.location.origin));
+      } else if (event.data?.type === 'recap:exclude' && activeUserId) {
+        const id = String(event.data.id);
+        if (!normalized?.log.events.some(row => row.id === id)) return;
+        replaceExclusions([...new Set([...excludedIds, id])]);
+      } else if (event.data?.type === 'recap:restore') {
+        replaceExclusions([]);
       } else if (event.data?.type === 'recap:retry-places') {
         venues.retry();
       } else if (event.data?.type === 'recap:retry-comparison') {
@@ -156,13 +200,21 @@ export function RecapPage() {
         setEntered(false);
         setViewerReady(false);
         setViewerLoaded(false);
+        if (event.data.clear) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('user');
+          url.searchParams.delete('excluded');
+          window.history.replaceState({}, '', url);
+          setDraftUser('');
+          setUserId('');
+        }
       } else if (event.data?.type === 'recap:retry-attendance') {
         attendance.retry();
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [attendance.retry, venues.retry, previous.retry]);
+  }, [attendance.retry, venues.retry, previous.retry, activeUserId, normalized, excludedIds, setUserId]);
 
   useEffect(() => {
     if (!viewerReady || !loaded || !normalized || !iframeRef.current?.contentWindow) return;
@@ -196,8 +248,8 @@ export function RecapPage() {
 
   useEffect(() => {
     if (!viewerReady || !iframeRef.current?.contentWindow) return;
-    iframeRef.current.contentWindow.postMessage({ type: 'recap:context', placesFailed: venues.failed > 0, comparisonFailed: Boolean(previous.error) }, window.location.origin);
-  }, [viewerReady, venues.failed, previous.error]);
+    iframeRef.current.contentWindow.postMessage({ type: 'recap:context', placesFailed: venues.failed > 0, comparisonFailed: Boolean(previous.error), excludedCount: excludedIds.length }, window.location.origin);
+  }, [viewerReady, venues.failed, previous.error, excludedIds.length]);
 
   const toggleLocale = () => {
     const next: Locale = locale === 'ja' ? 'en' : 'ja';
@@ -229,6 +281,7 @@ export function RecapPage() {
     setEntered(true);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
+      if (next !== userId) url.searchParams.delete('excluded');
       url.searchParams.set('user', next);
       url.searchParams.delete('favorites');
       window.history.replaceState({}, '', url.toString());
@@ -244,6 +297,7 @@ export function RecapPage() {
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.delete('user');
+      url.searchParams.delete('excluded');
       url.searchParams.delete('favorites');
       window.history.replaceState({}, '', url.toString());
     }
@@ -346,8 +400,8 @@ export function RecapPage() {
   }
 
   return (
-    <div className="recap-shell" data-viewing={Boolean(loaded && !loading && !error && !favorites.isError && normalized?.elapsedCount)}>
-      <header className="recap-nav" style={{ width: '100%', maxWidth: '440px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+    <div className="recap-shell" data-viewing={viewing}>
+      {!viewing && <header className="recap-nav" style={{ width: '100%', maxWidth: '440px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <a href={`/?user=${encodeURIComponent(activeUserId)}`} style={{ color: activePalette.cyan, fontWeight: 700, textDecoration: 'none', fontSize: '13px' }}>
             {t.dashboard}
@@ -360,7 +414,7 @@ export function RecapPage() {
             {t.switchUser}
           </button>
         </div>
-      </header>
+      </header>}
 
       {loading && (
         <RecapLoading locale={locale} userId={activeUserId} year={RECAP_YEAR} color={activePalette.blue} stage={loaded ? 'comparison' : progress?.stage === 'details' ? 'artists' : 'events'} progress={!loaded ? progress : null} />
@@ -381,13 +435,13 @@ export function RecapPage() {
 
       {loaded && !loading && !error && !favorites.isError && normalized && (
         <>
-          {!venues.loading && venues.failed > 0 && (
+          {!viewing && !venues.loading && venues.failed > 0 && (
             <p className="recap-period" role="status" style={{ margin: 0, fontSize: '12px' }}>
               {t.placesUnavailable}{' '}
               <button type="button" onClick={venues.retry} style={{ background: 'transparent', color: activePalette.cyan, border: 0, textDecoration: 'underline', cursor: 'pointer' }}>{t.retry}</button>
             </p>
           )}
-          {previous.error && (
+          {!viewing && previous.error && (
             <p role="status" style={{ margin: 0, fontSize: '12px', color: '#EFEFF4' }}>
               {t.prevUnavailable}{' '}
               <button type="button" onClick={() => previous.retry()} style={{ background: 'transparent', color: activePalette.cyan, border: 0, textDecoration: 'underline', cursor: 'pointer' }}>
@@ -395,7 +449,7 @@ export function RecapPage() {
               </button>
             </p>
           )}
-          {normalized.isPartialYear && (
+          {!viewing && normalized.isPartialYear && (
             <p className="recap-period" style={{ margin: 0, fontSize: '12px', color: '#EFEFF4', textAlign: 'center', maxWidth: '430px' }}>
               {t.ytd(normalized.cutoffDate, normalized.futureExcludedCount)}
             </p>
@@ -403,6 +457,7 @@ export function RecapPage() {
           {normalized.elapsedCount === 0 ? (
             <section style={{ maxWidth: '420px', textAlign: 'center', padding: '48px 16px' }}>
               <p style={{ margin: 0, fontWeight: 700 }}>{t.empty(activeUserId)}</p>
+              {excludedIds.length > 0 && <button type="button" onClick={() => replaceExclusions([])} style={{ color: activePalette.cyan, cursor: 'pointer' }}>{locale === 'ja' ? '除外したイベントを戻す' : 'Restore excluded events'}</button>}
               {normalized.futureExcludedCount > 0 && (
                 <p style={{ margin: '8px 0 0', color: activePalette.cyan, fontSize: '13px' }}>
                   {t.futureNote(normalized.futureExcludedCount)}
@@ -413,9 +468,9 @@ export function RecapPage() {
             <div className="recap-player">
               {!viewerLoaded && <RecapLoading overlay locale={locale} userId={activeUserId} year={RECAP_YEAR} color={activePalette.blue} stage="viewer" />}
               <iframe
-                key={activeUserId}
+                key={`${activeUserId}:${excludedIds.join(",")}`}
                 ref={iframeRef}
-                src={`/recap-viewer.html#lang=${locale}&theme=${encodeURIComponent(theme)}`}
+                src="/recap-viewer.html"
                 title={t.iframeTitle}
                 className="recap-viewer"
               />

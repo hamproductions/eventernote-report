@@ -23,31 +23,6 @@ const count = (b, value, cx, y, size, o) => {
   return b >= o.land ? stamp(b, o.land, cx, y - size * 0.36, face) : face;
 };
 
-const doors = (closed) => {
-  if (closed <= 0) return '';
-  const reach = 181 * closed;
-  const door = rect(0, 0, reach, H, C.text) + rect(reach - 8, 0, 8, H, C.cyan) + rect(reach - 2, 0, 2, H, C.ink);
-  return door + group(`translate(${W} 0) scale(-1 1)`, door);
-};
-
-const blackout = (b, m) => {
-  if (m.shut === undefined || b < m.shut) return '';
-  const dark = m.shut + 0.35;
-  if (b < dark) return doors(easeIn(seg(b, m.shut, dark)));
-  if (b >= m.land) return doors(1 - easeOut(seg(b, m.land, m.land + 0.4)));
-  let out = rect(0, 0, W, H, C.ink);
-  const line = seg(b, dark, dark + 0.25);
-  if (line < 1) out += rect(180 - 180 * (1 - easeIn(line)), 319, 360 * (1 - easeIn(line)), 3, C.white);
-  m.kuin.forEach((at, i) => {
-    if (b < at || b >= (m.kuin[i + 1] ?? m.land)) return;
-    const w = [6, 26, 72][i];
-    const h = [150, 330, 560][i];
-    const beam = rect(180 - w / 2 - 8, 344 - h / 2, w + 16, h, C.blue) + rect(180 - w / 2, 344 - h / 2, w, h, C.cyan) + rect(180 - w / 6, 344 - h / 2, w / 3, h, C.white);
-    out += stamp(b, at, 180, 344, beam);
-  });
-  return out;
-};
-
 const chrome = (index, progress, locale, muted) => {
   const width = (W - 20 - 3 * (PAGES.length - 1)) / PAGES.length;
   let out = rect(0, 0, W, 48, C.ink);
@@ -55,7 +30,7 @@ const chrome = (index, progress, locale, muted) => {
     const x = 10 + i * (width + 3);
     out += rect(x, 8, width, 4, C.white, 'opacity="0.3"') + rect(x, 8, width * (i < index ? 1 : i === index ? progress : 0), 4, C.white);
   }
-  out += txt(`${FACTS.handle} ${FACTS.year}`.trim(), 12, 34, 12, { f: 'ui', max: FACTS.favoritesOnly ? 148 : 240 });
+  out += txt(`${FACTS.handle} ${FACTS.year}`.trim(), 12, 34, 12, { f: 'ui', max: FACTS.favoritesOnly ? 148 : 184 });
   if (FACTS.favoritesOnly) {
     const badge = locale === 'ja' ? 'お気に入り' : 'FAVORITES';
     out += rect(166, 20, 86, 18, C.cyan) + txt(badge, 209, 33, 11, { f: 'ui', fill: C.ink, anchor: 'middle', max: 80 });

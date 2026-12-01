@@ -11,7 +11,7 @@ SCENES.multi = {
     const open = arrive(b, 0, 0.7);
     let out = field(C.ink);
     out += txt(dayText(date, L), 18, 92, 40, { f: ja ? 'jp' : 'num', fill: C.cyan, max: more ? 160 : 324 });
-    if (more) out += txt(moreText(more, 'listings', L), 342, 90, 17, { anchor: 'end' });
+
     out += txt(ja ? `いちばんハシゴした日 · 1日で${total}会場` : `Day you hashigo'd · ${total} venues in one day`, 18, 136, ja ? 20 : 22, { f: ja ? 'jp' : 'num', max: 324 });
     places.forEach((place, i) => {
       const y = 156 + i * 218;

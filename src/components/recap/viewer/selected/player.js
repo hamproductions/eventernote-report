@@ -11,8 +11,8 @@ const state = { page: 0, local: 0, locale: 'ja', theme: 'eventernote', style: DE
 const $ = (selector) => document.querySelector(selector);
 
 const UI = {
-  ja: { records: '一覧を見る', recordsAria: (n) => `イベント一覧を見る（${n}件）`, resume: '▶ 再開', close: '閉じる', about: '情報', save: '保存', share: 'シェア', replay: 'もう一度', saved: '画像を保存しました。', failed: '画像を作れませんでした。もう一度お試しください。', audio: '音声を再生できません。ミュートで続けます。', shareFailed: '共有できませんでした。画像を保存してください。', heading: (n) => `このページのイベント ${n}件`, pickerTitle: 'チケットに載せる記録を選ぶ', change: '載せる記録', title: `Eventernote ${FACTS.year}まとめ`, lead: ['Eventernote', 'まとめ'], start: 'はじめる', loading: '読み込み中', none: 'この年のイベントがありません', credits: '出典・音源', source: (n) => `公開イベノ登録 ${n}件。登録は来場の記録ではありません。`, music: '音楽：魔王魂「シャイニングスター」カラオケ版（森田交一）。効果音：Kenney（CC0）。', switch: 'Switch to English', previous: '前のページ', next: '次のページ', sound: '音声' },
-  en: { records: 'Events', recordsAria: (n) => `Browse ${n} source ${plural(n, 'event', 'events')}`, resume: '▶ Resume', close: 'Close', about: 'About', save: 'Save', share: 'Share', replay: 'Replay', saved: 'Image saved.', failed: 'Could not create the image. Try again.', audio: 'Audio could not play. Continuing muted.', shareFailed: 'Sharing failed. Save the image instead.', heading: (n) => `${n} source ${plural(n, 'event', 'events')}`, pickerTitle: 'Pick a stat for your ticket', change: 'Ticket stat', title: `Eventernote ${FACTS.year} Recap`, lead: ['Eventernote', 'Recap'], start: 'Start', loading: 'Loading', none: 'No events logged this year', credits: 'Sources and audio', source: (n) => `${n} public Eventernote ${plural(n, 'entry', 'entries')}. Entries are not attendance records.`, music: 'Music: Shining Star instrumental by Koichi Morita / Maou Damashii. Sound effects: Kenney, CC0.', switch: '日本語に切り替える', previous: 'Previous page', next: 'Next page', sound: 'Sound' }
+  ja: { records: '一覧を見る', recordsAria: (n) => `イベント一覧を見る（${n}件）`, resume: '▶ 再開', close: '閉じる', about: '情報', save: '保存', share: 'シェア', replay: '最初から', saved: '画像を保存しました。', failed: '画像を作れませんでした。もう一度お試しください。', audio: '音声を再生できません。ミュートで続けます。', shareFailed: '共有できませんでした。画像を保存してください。', heading: (n) => `このページのイベント ${n}件`, pickerTitle: 'チケットに載せる記録を選ぶ', change: '載せる記録', title: `Eventernote ${FACTS.year}まとめ`, lead: ['Eventernote', 'まとめ'], start: 'はじめる', loading: '読み込み中', none: 'この年のイベントがありません', credits: '出典・音源', source: (n) => `公開イベノ登録 ${n}件。登録は来場の記録ではありません。`, music: '音楽：魔王魂「シャイニングスター」カラオケ版（森田交一）。効果音：Kenney（CC0）。', switch: 'Switch to English', previous: '前のページ', next: '次のページ', sound: '音声' },
+  en: { records: 'Events', recordsAria: (n) => `Browse ${n} source ${plural(n, 'event', 'events')}`, resume: '▶ Resume', close: 'Close', about: 'About', save: 'Save', share: 'Share', replay: 'Start over', saved: 'Image saved.', failed: 'Could not create the image. Try again.', audio: 'Audio could not play. Continuing muted.', shareFailed: 'Sharing failed. Save the image instead.', heading: (n) => `${n} source ${plural(n, 'event', 'events')}`, pickerTitle: 'Pick a stat for your ticket', change: 'Ticket stat', title: `Eventernote ${FACTS.year} Recap`, lead: ['Eventernote', 'Recap'], start: 'Start', loading: 'Loading', none: 'No events logged this year', credits: 'Sources and audio', source: (n) => `${n} public Eventernote ${plural(n, 'entry', 'entries')}. Entries are not attendance records.`, music: 'Music: Shining Star instrumental by Koichi Morita / Maou Damashii. Sound effects: Kenney, CC0.', switch: '日本語に切り替える', previous: 'Previous page', next: 'Next page', sound: 'Sound' }
 };
 
 const current = () => PAGES[state.page];
@@ -46,7 +46,7 @@ const syncControls = () => {
   device.lang = state.locale;
   device.dataset.page = id;
   device.dataset.paused = String(state.paused);
-  $('#records').hidden = !state.started || !recIds?.length || id === 'keep';
+  $('#records').hidden = true;
   if (recIds?.length) {
     const recBtn = $('#records');
     recBtn.textContent = locationCount ? (state.locale === 'ja' ? '開催地一覧' : 'Places') : t.records;
@@ -54,7 +54,8 @@ const syncControls = () => {
     recBtn.setAttribute('aria-label', locationCount ? (state.locale === 'ja' ? `開催地${locationCount}か所を見る` : `Browse ${locationCount} locations`) : t.recordsAria(recIds.length));
   }
   $('#resume').hidden = !state.started || !state.paused || modalOpen() || Boolean(wait);
-  label('#resume', t.resume);
+  $('#resume').setAttribute('aria-label', t.resume);
+  $('#resume').innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
   for (const id of ['share', 'save', 'replay', 'about']) iconLabel(id, t[id]);
   label('#close', t.close);
   label('#picker-close', t.close);
@@ -64,7 +65,7 @@ const syncControls = () => {
   $('#prev').setAttribute('aria-label', t.previous);
   $('#next').setAttribute('aria-label', t.next);
   $('#change').setAttribute('aria-label', t.change);
-  $('#keepbar').hidden = id !== 'keep';
+  $('#keepbar').hidden = !state.started;
   $('#change').hidden = id !== 'keep' || Object.keys(STYLES).length < 2;
   for (const zone of ['#prev', '#next']) $(zone).hidden = !state.started;
   syncMetricPicker();
@@ -81,6 +82,7 @@ const render = () => {
   const svg = $('#stage');
   svg.setAttribute('viewBox', `0 0 360 ${height}`);
   svg.innerHTML = renderPage(state.page, frame, { locale: state.locale, muted: state.muted, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height });
+  syncInline();
   updateMetricEdit();
   svg.setAttribute('aria-label', describePage(state.page, state.locale, state.style, state.artistMetric, state.attendance));
 };
@@ -179,6 +181,13 @@ const openSheet = (open) => {
 };
 
 const keepsakeBlob = async () => {
+  if (current().id !== 'keep') {
+    state.paused = true;
+    state.local = settledTime();
+    rebase();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return requestPageBlob();
+  }
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(keepsakeDocument(state.locale, state.style, state.artistMetric, state.attendance))}`;
   await image.decode();
@@ -191,7 +200,7 @@ const keepsakeBlob = async () => {
   return blob;
 };
 
-const fileName = () => `eventernote-${FACTS.year}-${state.style || 'event'}${FACTS.favoritesOnly ? '-favorites' : ''}-${state.locale}.png`;
+const fileName = () => `eventernote-${FACTS.year}-${current().id === 'keep' ? state.style || 'event' : current().id}${FACTS.favoritesOnly ? '-favorites' : ''}-${state.locale}.png`;
 
 const downloadTicket = (blob, name) => {
   const url = URL.createObjectURL(blob);
@@ -299,7 +308,7 @@ $('#metric-edit').addEventListener('click', () => openPicker(true, true));
 window.addEventListener('resize', () => { state.key = ''; render(); });
 $('#about').addEventListener('click', () => openAbout(true));
 $('#about-close').addEventListener('click', () => openAbout(false));
-$('#switch-user').addEventListener('click', () => window.parent.postMessage({ type: 'recap:reset' }, location.origin));
+$('#switch-user').addEventListener('click', () => window.parent.postMessage({ type: 'recap:reset', clear: true }, location.origin));
 $('#change').addEventListener('click', () => openPicker(true));
 $('#picker-close').addEventListener('click', () => openPicker(false));
 $('#metric-count').addEventListener('click', () => {
@@ -312,6 +321,7 @@ $('#metric-rate').addEventListener('click', () => {
 });
 $('#locale').addEventListener('click', () => {
   state.locale = state.locale === 'ja' ? 'en' : 'ja';
+  window.parent.postMessage({ type: 'recap:locale', locale: state.locale }, location.origin);
   syncControls();
   render();
 });
@@ -325,7 +335,9 @@ $('#resume').addEventListener('click', () => {
 $('#close').addEventListener('click', () => openSheet(false));
 $('#save').addEventListener('click', save);
 $('#share').addEventListener('click', share);
-$('#replay').addEventListener('click', () => { refreshPlaces(); refreshPages(); goTo(0); });
+$('#replay').addEventListener('click', () => window.parent.postMessage({ type: 'recap:reset', clear: false }, location.origin));
+$('#inline-records').addEventListener('scroll', onInlineScroll, { passive: true });
+for (const event of ['pointerdown', 'wheel', 'focusin']) $('#inline-records').addEventListener(event, pauseBrowsing, { passive: true });
 const onZone = (event) => event.key === ' ' && !modalOpen() && event.target.matches?.('#prev, #next');
 
 document.addEventListener('keydown', (event) => {
@@ -443,8 +455,10 @@ window.play = () => {
 };
 
 const params = new URLSearchParams(location.hash.slice(1));
-if (params.has('lang')) state.locale = params.get('lang') === 'en' ? 'en' : 'ja';
-if (params.has('theme') && params.get('theme') in PALETTES) state.theme = params.get('theme');
+if (INITIAL.locale === 'ja' || INITIAL.locale === 'en') state.locale = INITIAL.locale;
+else if (params.has('lang')) state.locale = params.get('lang') === 'en' ? 'en' : 'ja';
+if (INITIAL.theme in PALETTES) state.theme = INITIAL.theme;
+else if (params.has('theme') && params.get('theme') in PALETTES) state.theme = params.get('theme');
 applyPalette(state.theme);
 if (params.get('style') in STYLES) state.style = params.get('style');
 if (params.has('capture')) window.setCapture();

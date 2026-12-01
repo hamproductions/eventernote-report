@@ -240,7 +240,8 @@ const deriveFacts = (log) => {
   const favArtists = artists.filter((a) => favorites.has(a.name) || favorites.has(a.id));
   const identityArtists = favorites.size ? favArtists : artists.slice(0, 5);
   const appearances = identityArtists.reduce((sum, a) => sum + a.events, 0);
-  const diversity = appearances ? 1 - identityArtists.reduce((sum, a) => sum + (a.events / appearances) ** 2, 0) : 0;
+  const concentration = appearances ? identityArtists[0].events / appearances : 0;
+  const diversity = identityArtists.length > 1 ? (1 - identityArtists.reduce((sum, a) => sum + (a.events / appearances) ** 2, 0)) / (1 - 1 / identityArtists.length) : 0;
   let overlap = 0;
   let pairs = 0;
   for (let i = 0; i < identityArtists.length; i++) for (let j = i + 1; j < identityArtists.length; j++) {
@@ -262,6 +263,7 @@ const deriveFacts = (log) => {
     listed: listed.length,
     uniqueArtists: identityArtists.length,
     diversity,
+    concentration,
     turnover,
     ddScore: diversity * turnover,
     elapsedDays,
@@ -288,4 +290,5 @@ const deriveFacts = (log) => {
 };
 
 const FACTS = deriveFacts(LOG);
-const EVENTS = Object.fromEntries(normalizeLog(LOG).rows.map((e) => [e.id, [e.date, e.title, e.venue]]));
+const GEO_ROWS = normalizeLog(LOG).rows;
+const EVENTS = Object.fromEntries(GEO_ROWS.map((e) => [e.id, [e.date, e.title, e.venue]]));

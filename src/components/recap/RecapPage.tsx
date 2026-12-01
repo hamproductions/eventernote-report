@@ -5,9 +5,11 @@ import { useAttendedEvents } from '../../hooks/useAttendedEvents';
 import { getTodayJstIso, normalizeRecapLog, type RecapViewerEvent } from './normalizeRecapLog';
 import { DEFAULT_PALETTE_ID, RECAP_PALETTES } from './recapPalettes';
 import { useRecapArtistAttendance } from './useRecapArtistAttendance';
+import { useRecapVenues } from './useRecapVenues';
 import { parseUserInput } from '~/shared/utils/parseUserInput';
 import { fetchJson } from '~/shared/utils/fetchJson';
-import { Spinner } from '~/components/ui/spinner';
+import { RecapLoading } from './RecapLoading';
+import './recap.css';
 
 const RECAP_YEAR = 2026;
 const EMPTY_EVENTS: RecapViewerEvent[] = [];
@@ -30,6 +32,7 @@ const COPY = {
     loadingPrev: '前年との比較を読み込み中…',
     retry: '再試行',
     favoritesUnavailable: 'お気に入りを読み込めませんでした。',
+    placesUnavailable: '一部の開催地を読み込めませんでした。',
     prevUnavailable: '前年との比較を読み込めませんでした。',
     prevRetry: '比較を再試行',
     ytd: (cutoff: string, future: number) =>
@@ -54,6 +57,7 @@ const COPY = {
     loadingPrev: 'Loading last year’s comparison…',
     retry: 'Retry',
     favoritesUnavailable: 'Could not load your favorites.',
+    placesUnavailable: 'Some event locations could not be loaded.',
     prevUnavailable: 'Last year’s comparison is unavailable.',
     prevRetry: 'Retry comparison',
     ytd: (cutoff: string, future: number) =>
@@ -71,6 +75,7 @@ export function RecapPage() {
   const [locale, setLocale] = useState<Locale>('ja');
   const [theme, setTheme] = useState<string>(DEFAULT_PALETTE_ID);
   const [viewerReady, setViewerReady] = useState(false);
+  const [viewerLoaded, setViewerLoaded] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const range = useMemo(() => ({ start: `${RECAP_YEAR}-01-01`, end: [getTodayJstIso(), `${RECAP_YEAR}-12-31`].sort()[0] }), []);
   const previousRange = useMemo(() => ({ start: `${RECAP_YEAR - 1}-01-01`, end: `${RECAP_YEAR - 1}${range.end.slice(4)}` }), [range]);
@@ -102,7 +107,7 @@ export function RecapPage() {
   const activeUserId = entered ? userId?.trim() || null : null;
   const activePalette = useMemo(() => RECAP_PALETTES.find((p) => p.id === theme) ?? RECAP_PALETTES[0], [theme]);
   const t = COPY[locale];
-  const { events, loaded, isFetching, error, retry, progress, label } = useAttendedEvents(
+  const { events, loaded, error, retry, progress } = useAttendedEvents(
     activeUserId,
     range,
     { includeProfile: false, cutoffDate: range.end }
@@ -116,7 +121,8 @@ export function RecapPage() {
   });
   const favoriteList = useMemo(() => favorites.data?.data ?? [], [favorites.data]);
   const favoriteNames = useMemo(() => favoriteList.map((artist) => artist.name), [favoriteList]);
-  const loading = !!activeUserId && ((!loaded && isFetching) || favorites.isLoading || (loaded && previous.isFetching && !previous.loaded));
+  const venues = useRecapVenues(events, Boolean(activeUserId && loaded));
+  const loading = !!activeUserId && !error && !favorites.isError && (!loaded || favorites.isPending || (!previous.loaded && !previous.error));
 
   const normalized = useMemo(
     () => (activeUserId ? normalizeRecapLog(activeUserId, events, RECAP_YEAR, getTodayJstIso(), { favorites: favoriteNames, favoritesOnly: false, previousEvents: previous.loaded ? previous.events : undefined }) : null),
@@ -131,7 +137,7 @@ export function RecapPage() {
     Boolean(activeUserId && loaded && !loading && !favorites.isError && normalized && normalized.elapsedCount > 0)
   );
 
-  useEffect(() => setViewerReady(false), [activeUserId]);
+  useEffect(() => { setViewerReady(false); setViewerLoaded(false); }, [activeUserId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -140,6 +146,8 @@ export function RecapPage() {
       if (event.source !== iframeRef.current?.contentWindow) return;
       if (event.data?.type === 'recap:ready') {
         setViewerReady(true);
+      } else if (event.data?.type === 'recap:loaded') {
+        setViewerLoaded(true);
       } else if (event.data?.type === 'recap:retry-attendance') {
         attendance.retry();
       }
@@ -151,10 +159,15 @@ export function RecapPage() {
   useEffect(() => {
     if (!viewerReady || !loaded || !normalized || !iframeRef.current?.contentWindow) return;
     iframeRef.current.contentWindow.postMessage(
-      { type: 'recap:init', log: normalized.log, locale, theme },
+      { type: 'recap:init', log: { ...normalized.log, places: venues.places }, locale, theme },
       window.location.origin
     );
-  }, [viewerReady, loaded, normalized, locale, theme]);
+  }, [viewerReady, loaded, normalized, locale, theme, venues.places]);
+
+  useEffect(() => {
+    if (!viewerReady || !iframeRef.current?.contentWindow) return;
+    iframeRef.current.contentWindow.postMessage({ type: 'recap:places', places: venues.places }, window.location.origin);
+  }, [viewerReady, venues.places]);
 
   useEffect(() => {
     if (!viewerReady || !iframeRef.current?.contentWindow) return;
@@ -198,6 +211,7 @@ export function RecapPage() {
     const next = parseUserInput(draftUser);
     if (!next) return;
     setViewerReady(false);
+    setViewerLoaded(false);
     setUserId(next);
     setEntered(true);
     if (typeof window !== 'undefined') {
@@ -210,6 +224,7 @@ export function RecapPage() {
 
   const handleReset = () => {
     setViewerReady(false);
+    setViewerLoaded(false);
     setEntered(false);
     setUserId('');
     setDraftUser('');
@@ -318,8 +333,8 @@ export function RecapPage() {
   }
 
   return (
-    <div style={{ height: '100dvh', minHeight: '480px', background: '#1B1B1B', color: '#FFFFFF', padding: '12px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
-      <header style={{ width: '100%', maxWidth: '440px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+    <div className="recap-shell">
+      <header className="recap-nav" style={{ width: '100%', maxWidth: '440px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <a href={`/?user=${encodeURIComponent(activeUserId)}`} style={{ color: activePalette.cyan, fontWeight: 700, textDecoration: 'none', fontSize: '13px' }}>
             {t.dashboard}
@@ -335,15 +350,7 @@ export function RecapPage() {
       </header>
 
       {loading && (
-        <section style={{ maxWidth: '420px', textAlign: 'center', padding: '48px 16px' }} role="status">
-          <Spinner size="lg" label={t.loading(activeUserId)} style={{ color: activePalette.cyan, margin: '0 auto 16px' }} />
-          <p style={{ margin: '0 0 8px', fontWeight: 700 }}>{t.loading(activeUserId)}</p>
-          {loaded && previous.isFetching && <p>{t.loadingPrev}</p>}
-          {label && <p style={{ margin: '0 0 8px', color: activePalette.cyan, fontSize: '13px' }}>{label}</p>}
-          {progress && progress.total > 0 && (
-            <progress value={progress.loaded} max={progress.total} style={{ width: '240px' }} />
-          )}
-        </section>
+        <RecapLoading locale={locale} userId={activeUserId} year={RECAP_YEAR} color={activePalette.blue} stage={loaded ? 'comparison' : progress?.stage === 'details' ? 'artists' : 'events'} progress={!loaded ? progress : null} />
       )}
 
       {(error || favorites.isError) && (
@@ -361,6 +368,12 @@ export function RecapPage() {
 
       {loaded && !loading && !error && !favorites.isError && normalized && (
         <>
+          {!venues.loading && venues.failed > 0 && (
+            <p className="recap-period" role="status" style={{ margin: 0, fontSize: '12px' }}>
+              {t.placesUnavailable}{' '}
+              <button type="button" onClick={venues.retry} style={{ background: 'transparent', color: activePalette.cyan, border: 0, textDecoration: 'underline', cursor: 'pointer' }}>{t.retry}</button>
+            </p>
+          )}
           {previous.error && (
             <p role="status" style={{ margin: 0, fontSize: '12px', color: '#EFEFF4' }}>
               {t.prevUnavailable}{' '}
@@ -370,7 +383,7 @@ export function RecapPage() {
             </p>
           )}
           {normalized.isPartialYear && (
-            <p style={{ margin: 0, fontSize: '12px', color: '#EFEFF4', textAlign: 'center', maxWidth: '430px' }}>
+            <p className="recap-period" style={{ margin: 0, fontSize: '12px', color: '#EFEFF4', textAlign: 'center', maxWidth: '430px' }}>
               {t.ytd(normalized.cutoffDate, normalized.futureExcludedCount)}
             </p>
           )}
@@ -384,13 +397,16 @@ export function RecapPage() {
               )}
             </section>
           ) : (
-            <iframe
-              key={activeUserId}
-              ref={iframeRef}
-              src={`/recap-viewer.html#lang=${locale}&theme=${encodeURIComponent(theme)}`}
-              title={t.iframeTitle}
-              style={{ width: 'min(100%, 440px)', flex: '1 1 0', minHeight: 0, maxHeight: '840px', border: 0, borderRadius: '12px', background: '#1B1B1B' }}
-            />
+            <div className="recap-player">
+              {!viewerLoaded && <RecapLoading overlay locale={locale} userId={activeUserId} year={RECAP_YEAR} color={activePalette.blue} stage="viewer" />}
+              <iframe
+                key={activeUserId}
+                ref={iframeRef}
+                src={`/recap-viewer.html#lang=${locale}&theme=${encodeURIComponent(theme)}`}
+                title={t.iframeTitle}
+                className="recap-viewer"
+              />
+            </div>
           )}
         </>
       )}

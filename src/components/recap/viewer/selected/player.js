@@ -31,6 +31,7 @@ const syncControls = () => {
   const { id, wait } = current();
   const device = $('#device');
   const recIds = FACTS.records[id];
+  const locationCount = id === 'places' && FACTS.places ? placeList().all.length : 0;
   document.documentElement.lang = state.locale;
   document.title = t.title;
   $('h1').textContent = t.title;
@@ -48,9 +49,9 @@ const syncControls = () => {
   $('#records').hidden = !state.started || !recIds?.length || id === 'keep';
   if (recIds?.length) {
     const recBtn = $('#records');
-    recBtn.textContent = t.records;
-    recBtn.dataset.count = String(recIds.length);
-    recBtn.setAttribute('aria-label', t.recordsAria(recIds.length));
+    recBtn.textContent = locationCount ? (state.locale === 'ja' ? '開催地一覧' : 'Places') : t.records;
+    recBtn.dataset.count = String(locationCount || recIds.length);
+    recBtn.setAttribute('aria-label', locationCount ? (state.locale === 'ja' ? `開催地${locationCount}か所を見る` : `Browse ${locationCount} locations`) : t.recordsAria(recIds.length));
   }
   $('#resume').hidden = !state.started || !state.paused || modalOpen() || Boolean(wait);
   label('#resume', t.resume);
@@ -94,6 +95,7 @@ const rebase = () => {
 };
 
 const goTo = (index, local) => {
+  refreshPlaces();
   refreshStandout(state.attendance);
   state.page = clamp(index, 0, PAGES.length - 1);
   state.local = local ?? (reducedMotion.matches ? settledTime() : 0);
@@ -149,7 +151,7 @@ const openPicker = (open, metricOnly = false) => {
       li.append(btn);
       return li;
     }));
-    const active = state.metricOnly ? $('#metric-count') : list.querySelector('button[aria-pressed="true"]') || $('#picker-close');
+    const active = state.metricOnly ? $(`#metric-${state.artistMetric}`) : list.querySelector('button[aria-pressed="true"]') || $('#picker-close');
     active.focus();
   } else $(state.metricOnly ? '#metric-edit' : '#change').focus();
   rebase();
@@ -163,8 +165,12 @@ const openSheet = (open) => {
   setModalInert(open ? dialog : null);
   if (open) {
     const ids = FACTS.records[current().id];
-    $('#sheet-title').textContent = UI[state.locale].heading(ids.length);
-    $('#list').innerHTML = ids.map((id) => {
+    const locations = current().id === 'places' && FACTS.places ? placeList().all : null;
+    $('#sheet-title').textContent = locations ? (state.locale === 'ja' ? `開催地 ${locations.length}か所` : `${locations.length} locations`) : UI[state.locale].heading(ids.length);
+    $('#list').innerHTML = locations ? locations.map((place) => {
+      const name = FACTS.places.countries.includes(place) ? countryName(place.name, state.locale) : state.locale === 'en' ? PREFECTURES[place.name] ?? place.name : place.name;
+      return `<li><b>${escapeXml(name)}</b><span>${place.dates}${state.locale === 'ja' ? '日' : ' active dates'}</span></li>`;
+    }).join('') : ids.map((id) => {
       const [date, name, venue] = EVENTS[id];
       return `<li><a href="https://www.eventernote.com/events/${encodeURIComponent(id)}" target="_blank" rel="noreferrer"><b>${dayText(date, state.locale)}</b> ${escapeXml(name)}</a><span>${escapeXml(venue)}</span></li>`;
     }).join('');
@@ -227,6 +233,8 @@ const start = async () => {
   if (!state.ready || !FACTS.events || state.started) return;
   $('#start').disabled = true;
   const audioReady = unlockSound();
+  refreshPlaces();
+  refreshPages();
   state.started = true;
   goTo(state.page);
   $('#next').focus({ preventScroll: true });
@@ -271,6 +279,7 @@ const tick = (now) => {
     state.local = Math.max(0, (now - state.base) / 1000);
     if (state.page < PAGES.length - 1 && !page.wait && state.local >= page.duration) {
       state.page += 1;
+      refreshPlaces();
       refreshStandout(state.attendance);
       state.local = 0;
       state.base = now;
@@ -312,7 +321,7 @@ $('#resume').addEventListener('click', () => {
 $('#close').addEventListener('click', () => openSheet(false));
 $('#save').addEventListener('click', save);
 $('#share').addEventListener('click', share);
-$('#replay').addEventListener('click', () => goTo(0));
+$('#replay').addEventListener('click', () => { refreshPlaces(); refreshPages(); goTo(0); });
 const onZone = (event) => event.key === ' ' && !modalOpen() && event.target.matches?.('#prev, #next');
 
 document.addEventListener('keydown', (event) => {
@@ -324,7 +333,7 @@ document.addEventListener('keydown', (event) => {
       if (state.sheet) openSheet(false);
       else openPicker(false);
     } else if (event.key === 'Tab') {
-      const items = [...dialog.querySelectorAll('button, a[href]')];
+      const items = [...dialog.querySelectorAll('button, a[href]')].filter((item) => !item.disabled && item.getClientRects().length);
       if (!items.length) return;
       const first = items[0];
       const last = items.at(-1);
@@ -384,7 +393,17 @@ window.addEventListener('message', (event) => {
   if (event.data?.type === 'recap:attendance') {
     state.attendance = event.data.attendance;
     syncMetricPicker();
-    if (state.artistMetric === 'rate' && current().id === 'keep') render();
+    if (state.artistMetric === 'rate' && current().id === 'keep' && !modalOpen()) render();
+  } else if (event.data?.type === 'recap:places') {
+    LOG.places = event.data.places;
+    if (!state.started) {
+      refreshPlaces();
+      refreshPages();
+      refreshStandout(state.attendance);
+      state.key = '';
+      syncControls();
+      render();
+    }
   }
 });
 window.setCapture = (on = true) => {
@@ -392,6 +411,7 @@ window.setCapture = (on = true) => {
   else delete document.body.dataset.capture;
 };
 window.seekPage = (page, seconds) => {
+  refreshPlaces();
   refreshStandout(state.attendance);
   const index = typeof page === 'string' ? PAGES.findIndex((p) => p.id === page) : page;
   Object.assign(state, { page: clamp(index, 0, PAGES.length - 1), paused: true, holding: false, sheet: false, picker: false, muted: true, started: true });
@@ -427,4 +447,5 @@ window.ready = Promise.all([document.fonts.ready, document.readyState === 'compl
   state.key = '';
   syncControls();
   render();
+  window.parent.postMessage({ type: 'recap:loaded' }, location.origin);
 });

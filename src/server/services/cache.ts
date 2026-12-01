@@ -1,10 +1,13 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const namespace = process.env.EVENTERNOTE_CACHE_NAMESPACE || 'eventernote-v1';
 if (!/^[a-zA-Z0-9_-]+$/.test(namespace)) throw new Error('Invalid Eventernote cache namespace');
-const directory = join(process.cwd(), '.cache', namespace);
+const baseDirectory = process.env.EVENTERNOTE_CACHE_DIR
+  ? resolve(process.env.EVENTERNOTE_CACHE_DIR)
+  : join(process.cwd(), '.cache');
+const directory = join(baseDirectory, namespace);
 
 function cachePath(key: string): string {
   return join(directory, `${createHash('sha256').update(key).digest('hex')}.json`);
@@ -24,10 +27,16 @@ class MemoryCache {
       expiresAt: Date.now() + ttlSeconds * 1000
     };
     this.cache.set(key, entry);
+    const targetPath = cachePath(key);
+    const tempPath = `${targetPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     try {
       mkdirSync(directory, { recursive: true });
-      writeFileSync(cachePath(key), JSON.stringify(entry));
+      writeFileSync(tempPath, JSON.stringify(entry));
+      renameSync(tempPath, targetPath);
     } catch (error) {
+      try {
+        unlinkSync(tempPath);
+      } catch {}
       console.error('Failed to persist Eventernote cache:', error);
     }
   }

@@ -16,7 +16,7 @@ export function getAttendanceProgress(userId: string, startDate?: string, endDat
 }
 
 export function attendanceCacheKey(userId: string, startDate?: string, endDate?: string): string {
-  return `events-v2:${userId}:${startDate || 'all'}:${endDate || 'all'}`;
+  return `events-v3:${userId}:${startDate || 'all'}:${endDate || 'all'}`;
 }
 
 export async function fetchRegisteredEvents(userId: string, startDate?: string, endDate?: string): Promise<EnhancedEvent[]> {
@@ -39,6 +39,9 @@ export async function fetchAttendedEvents(
   userId: string,
   options: { limit?: number; startDate?: string; endDate?: string } = {}
 ): Promise<EnhancedEvent[]> {
+  if (arguments.length > 2 || !options || typeof options !== 'object' || Array.isArray(options)) {
+    throw new Error('Attendance range must be supplied in an options object');
+  }
   const cacheKey = attendanceCacheKey(userId, options.startDate, options.endDate);
   const cached = cache.get<EnhancedEvent[]>(cacheKey);
   if (cached) return cached.slice(0, options.limit || 10000);
@@ -76,7 +79,10 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
         const href = link?.getAttribute('href');
         const name = link?.textContent?.trim();
         const date = row.querySelector('div.date > p')?.textContent?.trim();
-        const place = row.querySelector('div.place > a')?.textContent?.trim() || '';
+        const placeLink = row.querySelector('div.place > a');
+        const place = placeLink?.textContent?.trim() || '';
+        const rawVenueHref = placeLink?.getAttribute('href')?.trim();
+        const venueHref = rawVenueHref && /^\/places\/\d+$/.test(rawVenueHref) ? rawVenueHref : undefined;
         const attendees = Number(row.querySelector('div.note_count p')?.textContent?.trim());
         if (!href || !name || !date) { ok = false; break; }
         if (fastEvents.has(href)) continue;
@@ -87,6 +93,7 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
           href,
           date,
           place,
+          venueHref,
           artists: [],
           attendees: Number.isFinite(attendees) ? attendees : undefined,
           parsedDate,
@@ -135,7 +142,10 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
         const href = link?.getAttribute('href');
         const name = link?.textContent?.trim();
         const date = row.querySelector('div.date > p')?.textContent?.trim();
-        const place = row.querySelector('div.place > a')?.textContent?.trim() || '';
+        const placeLink = row.querySelector('div.place > a');
+        const place = placeLink?.textContent?.trim() || '';
+        const rawVenueHref = placeLink?.getAttribute('href')?.trim();
+        const venueHref = rawVenueHref && /^\/places\/\d+$/.test(rawVenueHref) ? rawVenueHref : undefined;
         const attendees = Number(row.querySelector('div.note_count p')?.textContent?.trim());
         if (!href || !name || !date) throw new Error('Incomplete attendance entry');
         if (events.has(href)) continue;
@@ -146,6 +156,7 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
           href,
           date,
           place,
+          venueHref,
           artists: [],
           attendees: Number.isFinite(attendees) ? attendees : undefined,
           parsedDate,
@@ -191,7 +202,15 @@ async function crawlAttendedEvents(userId: string, startDate?: string, endDate?:
       const event = result[index];
       const details = await scrapeEventDetails(event.href);
       if (details.date !== event.date.slice(0, 10)) throw new Error(`Event date mismatch: ${event.href}`);
-      verified[index] = { ...event, name: details.name, place: details.place, artists: details.artists, attendees: event.attendees ?? details.attendees };
+      const venueHref = details.venueHref ?? (event.place === details.place ? event.venueHref : undefined);
+      verified[index] = {
+        ...event,
+        name: details.name,
+        place: details.place,
+        venueHref,
+        artists: details.artists,
+        attendees: event.attendees ?? details.attendees
+      };
       progress.set(key, { stage: 'details', loaded: ++loaded, total: result.length });
     }
   }));

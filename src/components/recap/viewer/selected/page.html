@@ -24,7 +24,9 @@ button:disabled{cursor:wait}
 #device[data-page=keep]{aspect-ratio:auto}
 #device[data-page=keep] #stage{height:auto}
 #metric-edit{width:44px;height:44px;z-index:2;display:grid;place-items:center;color:#1B1B1B}
-#metric-edit svg{width:18px;height:18px}
+#metric-edit svg{width:12px;height:12px}
+#metric-edit:focus-visible,#metric-edit:not(:disabled):hover{outline:none;box-shadow:none}
+#metric-edit:focus-visible svg{outline:2px solid #1B1B1B;outline-offset:3px}
 #locale,#mute{top:calc(4.4% - 22px);width:42px;height:44px}
 #locale{left:calc(80% - 23px)}
 #mute{right:0}
@@ -42,7 +44,7 @@ button:disabled{cursor:wait}
 #list,#picker-list{margin:0;padding:0;list-style:none;overflow-y:auto;flex:1}
 #list li{padding:8px 0;border-top:1px solid #333333}
 #list a{color:#fff;display:block}
-#list span{color:#49AFCD;font-size:12px}
+#list span{display:block;color:var(--recap-cyan);font-size:12px}
 #picker-list li{border-top:1px solid #333333}
 #picker-list button{position:static;width:100%;text-align:left;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
 #picker-list button[aria-pressed=true]{background:var(--recap-cyan);color:#1B1B1B}
@@ -70,6 +72,12 @@ body[data-capture]{padding:0;justify-content:flex-start}
 body[data-capture] :is(footer,#status){display:none}
 body[data-capture] main{width:min(100vw,56.25vh)}
 body[data-capture] #device{border-radius:0}
+@media(max-width:767px){
+  body{padding:0;justify-content:flex-start}
+  main{width:100%}
+  #device{border-radius:0}
+  footer{padding:0 12px 8px}
+}
 </style>
 </head>
 <body>

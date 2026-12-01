@@ -1,13 +1,23 @@
-const ACTIVE = TIMELINE.pages.filter((page) => !page.optional || FACTS[page.id]);
-const PAGES = ACTIVE.map((page, index) => ({
-  ...page,
-  index,
-  duration: page.beats * TIMELINE.beat,
-  start: ACTIVE.slice(0, index).reduce((sum, p) => sum + p.beats * TIMELINE.beat, 0)
-}));
-const TOTAL = PAGES.at(-1).start + PAGES.at(-1).duration;
+const PAGES = [];
+let TOTAL = 0;
+const refreshPages = () => {
+  const active = TIMELINE.pages.filter((page) => !page.optional || FACTS[page.id]);
+  PAGES.splice(0, PAGES.length, ...active.map((page, index) => ({
+    ...page,
+    index,
+    duration: page.beats * TIMELINE.beat,
+    start: active.slice(0, index).reduce((sum, p) => sum + p.beats * TIMELINE.beat, 0)
+  })));
+  TOTAL = PAGES.at(-1).start + PAGES.at(-1).duration;
+  window.duration = TOTAL;
+  window.pages = PAGES.map(({ id, start, duration }) => ({ id, start, duration }));
+};
+refreshPages();
 
-const sceneFor = (page) => (NEEDS[page.id] && !FACTS[NEEDS[page.id]] ? MOMENT : SCENES[page.id]);
+const sceneFor = (page) => {
+  const need = page.id === 'places' ? 'places' : NEEDS[page.id];
+  return need && !FACTS[need] ? MOMENT : SCENES[page.id];
+};
 const pageAt = (seconds) => PAGES.findLast((page) => seconds >= page.start - 1e-6) ?? PAGES[0];
 const beatsAt = (local) => (local - TIMELINE.offset) / TIMELINE.beat;
 const timeAt = (beat) => TIMELINE.offset + beat * TIMELINE.beat;

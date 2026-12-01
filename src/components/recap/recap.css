@@ -1,0 +1,100 @@
+.recap-shell {
+  height: 100dvh;
+  min-height: 480px;
+  background: #1b1b1b;
+  color: #fff;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.recap-player {
+  position: relative;
+  width: min(100%, 440px);
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 840px;
+  border: 0;
+  border-radius: 12px;
+  background: #1b1b1b;
+}
+
+.recap-viewer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: #1b1b1b;
+}
+
+.recap-loading {
+  width: min(100%, 440px);
+  min-height: min(640px, 100dvh);
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  text-align: center;
+}
+
+.recap-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  min-height: 0;
+  border-radius: inherit;
+}
+
+.recap-loading-content {
+  width: min(100%, 300px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: #fff;
+}
+
+.recap-loading-brand { margin: 0; font-size: 20px; font-weight: 800; }
+.recap-loading-year { margin: 0; font-size: clamp(88px, 26vw, 120px); font-weight: 900; line-height: .9; letter-spacing: -.06em; }
+.recap-loading-user { margin: 0 0 20px; padding: 4px 8px; background: #1b1b1b; font-size: 14px; overflow-wrap: anywhere; }
+.recap-loading-stage { margin: 0; padding: 6px 10px; background: #1b1b1b; font-size: 16px; font-weight: 700; }
+.recap-loading-progress { display: grid; gap: 8px; width: 100%; padding: 12px; background: #1b1b1b; font-size: 13px; }
+.recap-loading-progress progress { width: 100%; height: 5px; accent-color: #fff; }
+.recap-loading-progress progress::-webkit-progress-bar { background: #555; }
+.recap-loading-progress progress::-webkit-progress-value { background: #fff; }
+.recap-loading-progress progress::-moz-progress-bar { background: #fff; }
+
+@media (max-width: 767px) {
+  .recap-shell {
+    height: auto;
+    min-height: 100dvh;
+    padding: 0;
+    gap: 0;
+  }
+
+  .recap-player {
+    width: 100%;
+    height: 100dvh;
+    flex: none;
+    max-height: none;
+    border-radius: 0;
+    order: 0;
+  }
+
+  .recap-loading { width: 100%; min-height: 100dvh; }
+  .recap-loading-overlay { min-height: 0; }
+
+  .recap-nav {
+    order: 3;
+    padding: 12px 16px;
+  }
+
+  .recap-period {
+    order: 2;
+    padding: 8px 16px;
+  }
+}

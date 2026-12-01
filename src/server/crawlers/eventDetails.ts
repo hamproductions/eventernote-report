@@ -7,6 +7,7 @@ interface EventDetails {
   name: string;
   date: string;
   place: string;
+  venueHref?: string;
   artists: string[];
   attendees?: number;
   description?: string;
@@ -36,8 +37,11 @@ export async function scrapeEventDetails(
     const rows = Array.from(document.querySelectorAll('table.table tr'));
     const date = rows.find(row => row.querySelector('td')?.textContent?.trim() === '開催日時')
       ?.querySelectorAll('td')[1]?.textContent?.match(/\d{4}-\d{2}-\d{2}/)?.[0];
-    const place = rows.find(row => row.querySelector('td')?.textContent?.trim() === '開催場所')
-      ?.querySelectorAll('td')[1]?.textContent?.trim();
+    const placeCell = rows.find(row => row.querySelector('td')?.textContent?.trim() === '開催場所')
+      ?.querySelectorAll('td')[1];
+    const place = placeCell?.textContent?.trim();
+    const rawVenueHref = placeCell?.querySelector('a[href^="/places/"]')?.getAttribute('href')?.trim();
+    const venueHref = rawVenueHref && /^\/places\/\d+$/.test(rawVenueHref) ? rawVenueHref : undefined;
     if (!name || !date || place === undefined) throw new Error(`Incomplete event details: ${eventHref}`);
 
     // Extract artist names using EXACT selector from reference project
@@ -73,6 +77,7 @@ export async function scrapeEventDetails(
       name,
       date,
       place,
+      venueHref,
       artists: uniqueArtists,
       attendees,
       description,
@@ -111,6 +116,7 @@ export async function enrichEventsWithArtists(
 
           return {
             ...event,
+            venueHref: details.venueHref ?? (event.place === details.place ? event.venueHref : undefined),
             artists: details.artists,
             description: details.description,
             imageUrl: details.imageUrl,

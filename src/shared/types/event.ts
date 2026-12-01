@@ -4,6 +4,7 @@ export interface Event {
   readonly href: string;
   readonly date: string; // ISO format "YYYY-MM-DD"
   readonly place: string;
+  readonly venueHref?: string;
 }
 
 // Enhanced Event (with parsed artists and date info)

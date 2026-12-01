@@ -9,11 +9,13 @@ const OPTIONS = {
   day: FACTS.peak && { value: FACTS.peak.count, ja: { label: 'いちばん濃かった1日', unit: '件', detail: [dayText(FACTS.peak.date, 'ja'), FACTS.peak.performer || '1日の最多イベント'] }, en: { label: 'Busiest single day', unit: 'events', detail: [dayText(FACTS.peak.date, 'en'), FACTS.peak.performer || 'in one day'] } },
   artist: FACTS.artist && { value: FACTS.artist.events, ja: { label: 'いちばん会った人', unit: '件', detail: [FACTS.artist.name, `${FACTS.artist.dates.length}日会った`] }, en: { label: 'Most-seen artist', unit: 'events', detail: [FACTS.artist.name, `across ${FACTS.artist.dates.length} days`] } }
 };
-if (FACTS.places) {
+const placeOption = () => {
+  if (!FACTS.places) return null;
   const { countries, prefectures, cities } = FACTS.places;
   const [list, ja, en] = countries.length > 1 ? [countries, 'か国・地域', 'countries/regions'] : prefectures.length > 1 ? [prefectures, '都道府県', 'prefectures'] : [cities, '市区町村', 'cities/towns'];
-  OPTIONS.places = { value: list.length, ja: { label: '開催地の広がり', unit: ja, detail: ['登録した', 'イベントの開催地'] }, en: { label: 'Places reached', unit: en, detail: ['across my', 'logged events'] } };
-}
+  return { value: list.length, ja: { label: '開催地の広がり', unit: ja, detail: ['確認できた', 'イベントの開催地'] }, en: { label: 'Places reached', unit: en, detail: ['from verified', 'event locations'] } };
+};
+OPTIONS.places = placeOption();
 const STYLES = Object.fromEntries(Object.entries(OPTIONS).filter(([, option]) => option));
 const refreshStandout = (attendance) => {
   STANDOUT = resolveStandoutType(attendance);
@@ -54,14 +56,14 @@ const placeList = () => {
   const { countries, prefectures, cities } = FACTS.places;
   const all = [...(countries.length > 1 ? countries : []), ...(prefectures.length > 1 ? prefectures : cities)];
   const list = [...(countries.length > 1 ? countries.slice(0, 4) : []), ...(prefectures.length > 1 ? prefectures : cities)].slice(0, 8);
-  return { list, more: all.length - list.length };
+  return { all, list, more: all.length - list.length };
 };
 
 SCENES.places = {
   say: (L) => {
     const p = FACTS.places;
     const ja = L === 'ja';
-    return [[p.countries, ja ? 'か国・地域' : 'countries/regions'], [p.prefectures, ja ? '都道府県' : 'prefectures'], [p.cities, ja ? '市区町村' : 'cities/towns']].filter(([list]) => list.length).map(([list, unit]) => `${list.length} ${unit}`).join(', ') + spokenMore(placeList().more, 'places', L);
+    return (ja ? '確認できた開催地: ' : 'Verified locations: ') + [[p.countries, ja ? 'か国・地域' : 'countries/regions'], [p.prefectures, ja ? '都道府県' : 'prefectures'], [p.cities, ja ? '市区町村' : 'cities/towns']].filter(([list]) => list.length).map(([list, unit]) => `${list.length} ${unit}`).join(', ') + `. ${p.located}/${p.total}${ja ? '件の所在地から' : ' events located'}` + spokenMore(placeList().more, 'places', L);
   },
   draw: (b, L, { m, exit }) => {
     const ja = L === 'ja';
@@ -75,7 +77,7 @@ SCENES.places = {
     const rows = Math.ceil(list.length / 2);
     const height = Math.min(84, (more ? 312 : 336) / rows);
     let out = field(C.blue);
-    out += txt(ja ? 'イベノで見る開催地' : 'Where your log goes', 18, 88, 30, { f: ja ? 'jp' : 'num', max: 324 });
+    out += txt(ja ? '確認できた開催地' : 'Verified locations', 18, 88, 30, { f: ja ? 'jp' : 'num', max: 324 });
     out += rect(0, 203, W, 28, C.ink);
     stats.forEach(([items, unit], i) => {
       out += stamp(b, spread(m.items, stats.length, i), wide * (i + 0.5), 160, flat(String(items.length), wide * (i + 0.5), 188, 92, { fill: C.white, max: wide - 16 }) + txt(unit, wide * (i + 0.5), 222, 18, { anchor: 'middle', max: wide - 12 }));

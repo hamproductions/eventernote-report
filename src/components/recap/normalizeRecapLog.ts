@@ -3,6 +3,7 @@ export interface RecapEnhancedEvent {
   href?: string;
   date: string;
   place?: string;
+  venueHref?: string;
   artists?: string[];
   year?: number;
 }
@@ -24,6 +25,7 @@ export interface RecapViewerLog {
   favoritesOnly: boolean;
   previousEvents?: RecapViewerEvent[];
   comparisonCutoff: string;
+  places?: Record<string, { address: string }>;
 }
 
 export interface NormalizedRecapResult {
@@ -57,7 +59,7 @@ export function normalizeRecapLog(
   events: RecapEnhancedEvent[],
   year = 2026,
   todayJstIso = getTodayJstIso(),
-  options: { favorites?: string[]; favoritesOnly?: boolean; previousEvents?: RecapEnhancedEvent[] } = {}
+  options: { favorites?: string[]; favoritesOnly?: boolean; previousEvents?: RecapEnhancedEvent[]; places?: Record<string, { address: string }> } = {}
 ): NormalizedRecapResult {
   const yearPrefix = `${year}-`;
   const yearEnd = `${year}-12-31`;
@@ -81,7 +83,7 @@ export function normalizeRecapLog(
       date: event.date.slice(0, 10),
       name: (event.name ?? '').trim(),
       venue,
-      venueId: venue,
+      venueId: event.venueHref?.match(/^\/places\/(\d+)$/)?.[1] ?? venue,
       actors,
     };
   });
@@ -95,6 +97,7 @@ export function normalizeRecapLog(
       favoritesOnly: options.favoritesOnly ?? false,
       previousEvents: options.previousEvents && normalizeRecapLog(userId, options.previousEvents, year - 1, `${year - 1}${cutoffDate.slice(4)}`, { favorites: [...favoriteSet], favoritesOnly: options.favoritesOnly }).log.events,
       comparisonCutoff: `${year - 1}${cutoffDate.slice(4)}`,
+      places: options.places,
     },
     totalInYear: inYear.length,
     elapsedCount: normalized.length,

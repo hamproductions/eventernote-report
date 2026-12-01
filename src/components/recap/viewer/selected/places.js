@@ -3,8 +3,8 @@ const PLACE_COVERAGE = 0.9;
 
 const locate = (place) => {
   if (!place) return null;
-  const address = String(place.address ?? '').replace(/^(日本国?[、,\s]*)?(〒?\s*\d{3}-?\d{4})?\s*/, '');
-  const prefecture = place.prefecture || Object.keys(PREFECTURES).find((name) => address.startsWith(name)) || '';
+  const address = String(place.address ?? '').normalize('NFKC').replace(/^(日本国?[、,\s]*)?(〒?\s*\d{3}-?\d{4})?\s*/, '');
+  const prefecture = String(place.prefecture ?? '').normalize('NFKC') || Object.keys(PREFECTURES).find((name) => address.startsWith(name)) || '';
   const country = String(place.country || (prefecture ? 'JP' : '')).toUpperCase();
   if (!/^[A-Z]{2}$/.test(country)) return null;
   const rest = prefecture && address.startsWith(prefecture) ? address.slice(prefecture.length).trim() : '';

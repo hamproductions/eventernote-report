@@ -6,6 +6,7 @@ bun.lockb
 dist/
 build/
 styled-system/
+public/recap-viewer.html
 
 # Environment variables
 .env

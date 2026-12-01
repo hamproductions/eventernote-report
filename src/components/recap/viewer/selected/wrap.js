@@ -1,0 +1,43 @@
+const NO_START = /^[、。，．・：；」』）】〉》〜～！？ー)]/u;
+
+const wrap = (s, size, width, f = 'ui') => {
+  const lines = [''];
+  const tokens = (String(s).match(/[\x21-\x7e]+\s*|./gu) ?? []).flatMap((token) => (measure(token.trimEnd(), size, f) > width ? [...token] : [token]));
+  for (const token of tokens) {
+    const line = lines.at(-1);
+    if (line.trim() && measure(`${line}${token}`.trimEnd(), size, f) > width) {
+      const chars = [...line];
+      const carry = NO_START.test(token) && chars.length > 1 ? chars.pop() : '';
+      lines[lines.length - 1] = chars.join('');
+      lines.push(carry);
+    }
+    lines[lines.length - 1] += token;
+  }
+  return lines.map((line) => line.trim());
+};
+
+const block = (lines, x, y, size, step, o = {}) => lines.map((line, i) => txt(line, x, y + i * step, size, { f: 'ui', ...o })).join('');
+
+const fit = (s, width, height, sizes, f = 'jp', leading = 1.2) => {
+  for (const size of sizes) {
+    const lines = wrap(s, size, width, f);
+    const whole = (String(s).match(/[\x21-\x7e]+/g) ?? []).every((word) => measure(word, size, f) <= width);
+    if (whole && lines.length * size * leading <= height && lines.every((line) => measure(line, size, f) <= width)) return { size, lines, step: size * leading };
+  }
+  const size = sizes.at(-1);
+  const lines = wrap(s, size, width, f);
+  const room = Math.max(1, Math.floor(height / (size * leading)));
+  if (lines.length > room) {
+    lines.length = room;
+    let last = [...lines[room - 1]];
+    while (last.length && measure(`${last.join('')}…`, size, f) > width) last = last.slice(0, -1);
+    lines[room - 1] = `${last.join('')}…`;
+  }
+  return { size, lines, step: size * leading };
+};
+
+const fitted = (s, x, y, width, height, sizes, { middle, ...o } = {}) => {
+  const { size, lines, step } = fit(s, width, height, sizes, o.f ?? 'jp');
+  const drop = middle ? Math.max(0, (height - lines.length * step) / 2) : 0;
+  return block(lines, x, y + drop + size * 0.9, size, step, { f: 'jp', ...o });
+};

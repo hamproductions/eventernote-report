@@ -1,0 +1,322 @@
+{
+  "bpm": 100,
+  "beat": 0.6,
+  "offset": 0.195,
+  "fps": 30,
+  "loop": 76.8,
+  "music": {
+    "file": "bit-quest.mp3",
+    "from": 16,
+    "gain": 0.8
+  },
+  "samples": {
+    "click": "click_001.ogg",
+    "open": "open_001.ogg",
+    "confirm": "confirmation_002.ogg",
+    "kyuin": "highUp.mp3",
+    "down": "lowDown.mp3",
+    "door": "doorClose_000.ogg",
+    "metal": "impactMetal_000.ogg"
+  },
+  "sounds": {
+    "item": [
+      {
+        "sample": "click",
+        "gain": 0.14,
+        "align": 0.001
+      }
+    ],
+    "stop": [
+      {
+        "sample": "click",
+        "gain": 0.55,
+        "align": 0.001
+      },
+      {
+        "sample": "open",
+        "gain": 0.5,
+        "align": 0.147
+      }
+    ],
+    "shut": [
+      {
+        "sample": "down",
+        "gain": 1.8,
+        "align": 0.084,
+        "length": 0.45
+      },
+      {
+        "sample": "door",
+        "gain": 0.45,
+        "align": 0.53,
+        "late": 0.45
+      }
+    ],
+    "kuin0": [
+      {
+        "sample": "kyuin",
+        "gain": 4.5,
+        "align": 0.097,
+        "length": 0.4
+      }
+    ],
+    "kuin1": [
+      {
+        "sample": "kyuin",
+        "gain": 5.5,
+        "align": 0.097,
+        "length": 0.38,
+        "rate": 1.12
+      }
+    ],
+    "kuin2": [
+      {
+        "sample": "kyuin",
+        "gain": 6.5,
+        "align": 0.097,
+        "length": 0.38,
+        "rate": 1.26
+      }
+    ],
+    "land": [
+      {
+        "sample": "metal",
+        "gain": 0.65,
+        "align": 0.0015
+      },
+      {
+        "sample": "confirm",
+        "gain": 0.5,
+        "align": 0.0002,
+        "rate": 0.67
+      }
+    ]
+  },
+  "pages": [
+    {
+      "id": "intro",
+      "beats": 14,
+      "marks": {
+        "land": 1.0,
+        "items": [
+          1.5,
+          2.8
+        ],
+        "settled": 4.2
+      }
+    },
+    {
+      "id": "artist",
+      "beats": 22,
+      "marks": {
+        "shut": 5.5,
+        "kuin": [
+          6.6,
+          7.35,
+          8.1
+        ],
+        "land": 9,
+        "items": [
+          0,
+          2
+        ],
+        "settled": 12.5,
+        "stops": [
+          3.5
+        ]
+      }
+    },
+    {
+      "id": "day",
+      "beats": 18,
+      "marks": {
+        "stops": [
+          4.2,
+          5.2
+        ],
+        "land": 6.2,
+        "items": [
+          0.8,
+          3.6
+        ],
+        "settled": 8.0
+      }
+    },
+    {
+      "id": "multi",
+      "beats": 17,
+      "marks": {
+        "land": 6,
+        "items": [
+          0.8,
+          5.5
+        ],
+        "settled": 7
+      }
+    },
+    {
+      "id": "weekend",
+      "beats": 16,
+      "marks": {
+        "land": 5.5,
+        "items": [
+          1,
+          4.5
+        ],
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "busiestWeekend",
+      "optional": true,
+      "beats": 16,
+      "marks": {
+        "items": [
+          1,
+          4.5
+        ],
+        "land": 5.5,
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "week",
+      "beats": 16,
+      "marks": {
+        "land": 5.5,
+        "items": [
+          1,
+          4
+        ],
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "busiestWeek",
+      "optional": true,
+      "beats": 16,
+      "marks": {
+        "items": [
+          1,
+          4.5
+        ],
+        "land": 5.5,
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "streak",
+      "optional": true,
+      "beats": 16,
+      "marks": {
+        "items": [
+          1,
+          4.5
+        ],
+        "land": 5.5,
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "weekday",
+      "optional": true,
+      "beats": 16,
+      "marks": {
+        "items": [
+          1,
+          4.5
+        ],
+        "land": 5.5,
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "venue",
+      "beats": 16,
+      "marks": {
+        "land": 5.5,
+        "items": [
+          2,
+          4.5
+        ],
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "gap",
+      "beats": 18,
+      "marks": {
+        "items": [
+          0,
+          3.5
+        ],
+        "land": 6.5,
+        "settled": 8.5
+      }
+    },
+    {
+      "id": "month",
+      "beats": 18,
+      "marks": {
+        "items": [
+          0.6,
+          4.2
+        ],
+        "stops": [
+          4.8
+        ],
+        "land": 6.0,
+        "settled": 8.2
+      }
+    },
+    {
+      "id": "lineup",
+      "beats": 16,
+      "marks": {
+        "items": [
+          1,
+          5.5
+        ],
+        "land": 6,
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "places",
+      "optional": true,
+      "beats": 16,
+      "marks": {
+        "items": [
+          1,
+          4.5
+        ],
+        "land": 5.5,
+        "settled": 6.5
+      }
+    },
+    {
+      "id": "style",
+      "beats": 16,
+      "marks": {
+        "items": [
+          0.8,
+          1.8
+        ],
+        "land": 3,
+        "settled": 6
+      }
+    },
+    {
+      "id": "keep",
+      "beats": 12,
+      "wait": true,
+      "marks": {
+        "land": 1.5,
+        "items": [
+          0.5
+        ],
+        "settled": 3
+      }
+    }
+  ]
+}

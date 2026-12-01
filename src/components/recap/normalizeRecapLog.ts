@@ -1,0 +1,105 @@
+export interface RecapEnhancedEvent {
+  name: string;
+  href?: string;
+  date: string;
+  place?: string;
+  artists?: string[];
+  year?: number;
+}
+
+export interface RecapViewerEvent {
+  id: string;
+  date: string;
+  name: string;
+  venue: string;
+  venueId: string;
+  actors: Array<{ id: string; name: string }>;
+}
+
+export interface RecapViewerLog {
+  handle: string;
+  year: number;
+  events: RecapViewerEvent[];
+  favorites: string[];
+  favoritesOnly: boolean;
+  previousEvents?: RecapViewerEvent[];
+  comparisonCutoff: string;
+}
+
+export interface NormalizedRecapResult {
+  log: RecapViewerLog;
+  totalInYear: number;
+  elapsedCount: number;
+  futureExcludedCount: number;
+  cutoffDate: string;
+  isPartialYear: boolean;
+}
+
+export function getTodayJstIso(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+function extractEventId(event: RecapEnhancedEvent, index: number): string {
+  const match = event.href?.match(/\/events\/(\d+)/);
+  if (match?.[1]) return match[1];
+  return `row-${event.date}-${index}`;
+}
+
+export function normalizeRecapLog(
+  userId: string,
+  events: RecapEnhancedEvent[],
+  year = 2026,
+  todayJstIso = getTodayJstIso(),
+  options: { favorites?: string[]; favoritesOnly?: boolean; previousEvents?: RecapEnhancedEvent[] } = {}
+): NormalizedRecapResult {
+  const yearPrefix = `${year}-`;
+  const yearEnd = `${year}-12-31`;
+  const cutoffDate = todayJstIso < yearEnd ? todayJstIso : yearEnd;
+  const isPartialYear = todayJstIso < yearEnd;
+
+  const inYear = events.filter((e) => typeof e.date === 'string' && e.date.startsWith(yearPrefix));
+  const elapsed = inYear.filter((e) => e.date.slice(0, 10) <= cutoffDate);
+
+  const favoriteSet = new Set(options.favorites ?? []);
+  const selected = options.favoritesOnly ? elapsed.filter(event => event.artists?.some(name => favoriteSet.has(name))) : elapsed;
+  const normalized: RecapViewerEvent[] = selected.map((event, index) => {
+    const venue = (event.place ?? '').trim();
+    const actors = (event.artists ?? [])
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .filter(name => !options.favoritesOnly || favoriteSet.has(name))
+      .map((name) => ({ id: name, name }));
+    return {
+      id: extractEventId(event, index),
+      date: event.date.slice(0, 10),
+      name: (event.name ?? '').trim(),
+      venue,
+      venueId: venue,
+      actors,
+    };
+  });
+
+  return {
+    log: {
+      handle: userId.trim(),
+      year,
+      events: normalized,
+      favorites: [...favoriteSet],
+      favoritesOnly: options.favoritesOnly ?? false,
+      previousEvents: options.previousEvents && normalizeRecapLog(userId, options.previousEvents, year - 1, `${year - 1}${cutoffDate.slice(4)}`, { favorites: [...favoriteSet], favoritesOnly: options.favoritesOnly }).log.events,
+      comparisonCutoff: `${year - 1}${cutoffDate.slice(4)}`,
+    },
+    totalInYear: inYear.length,
+    elapsedCount: normalized.length,
+    futureExcludedCount: inYear.length - elapsed.length,
+    cutoffDate,
+    isPartialYear,
+  };
+}

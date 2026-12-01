@@ -4,9 +4,10 @@
   "description": "Comprehensive reporting and analytics for Eventernote attendance data",
   "type": "module",
   "scripts": {
-    "dev": "panda codegen && nodemon",
+    "dev": "bun run build:recap && panda codegen && nodemon",
+    "build:recap": "bun scripts/build-recap.ts",
     "build": "bun run build:ssr && bun run build:server",
-    "build:ssr": "NODE_ENV=production panda codegen && NODE_ENV=production bunx --bun vike build",
+    "build:ssr": "bun run build:recap && NODE_ENV=production panda codegen && NODE_ENV=production bunx --bun vike build",
     "build:server": "bun build src/server/index.ts --outfile=./build/server --compile",
     "start:prod": "NODE_ENV=production bun run src/server/index.ts",
     "db:generate": "drizzle-kit generate",

@@ -238,6 +238,7 @@ export function DashboardHeader({
         <HStack gap="2" aria-label="Dashboard view" pb={view === 'upcoming' ? '3' : '0'}>
           <Button size="sm" variant={view === 'report' ? 'solid' : 'ghost'} aria-pressed={view === 'report'} onClick={() => onViewChange('report')}>Report</Button>
           <Button size="sm" variant={view === 'upcoming' ? 'solid' : 'ghost'} aria-pressed={view === 'upcoming'} onClick={() => onViewChange('upcoming')}>Upcoming</Button>
+          <Button size="sm" variant="ghost" asChild><a href={`/recap?user=${encodeURIComponent(userId)}${favoritesOnly ? '&favorites=1' : ''}`}>2026 Recap</a></Button>
         </HStack>
 
         {view === 'report' && filters}

@@ -1,0 +1,388 @@
+const HOLD_MS = 220;
+const STALL_MS = 1000;
+const stored = (key) => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const remember = (key, value) => {
+  try { localStorage.setItem(key, value); } catch { return; }
+};
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const state = { page: 0, local: 0, locale: 'ja', style: DEFAULT_STYLE, muted: stored('recap-muted') === 'true', started: false, ready: false, paused: reducedMotion.matches, last: 0, holding: false, sheet: false, picker: false, base: 0, key: '' };
+const $ = (selector) => document.querySelector(selector);
+
+const UI = {
+  ja: { records: '一覧を見る', recordsAria: (n) => `イベント一覧を見る（${n}件）`, resume: '▶ 再開', close: '閉じる', save: '画像を保存', share: 'シェア', replay: '最初から', saved: '画像を保存しました。', failed: '画像を作れませんでした。もう一度お試しください。', audio: '音声を再生できません。ミュートで続けます。', shareFailed: '共有できませんでした。画像を保存してください。', heading: (n) => `このページのイベント ${n}件`, pickerTitle: 'チケットに載せる記録を選ぶ', change: '載せる記録を選ぶ', title: `Eventernote ${FACTS.year} 現場ログ`, lead: [`${FACTS.year}年の`, '現場ログ。'], start: 'はじめる', loading: '読み込み中', none: 'この年のイベントがありません', credits: '出典・音源', source: (n) => `公開イベノ登録 ${n}件。登録は来場の記録ではありません。`, music: '音楽「Bit Quest」Kevin MacLeod（incompetech.com）、CC BY 4.0。一部を抜粋し、音量を調整。効果音：Kenney（CC0）。', switch: 'Switch to English', previous: '前のページ', next: '次のページ', sound: '音声' },
+  en: { records: 'Events', recordsAria: (n) => `Browse ${n} source ${plural(n, 'event', 'events')}`, resume: '▶ Resume', close: 'Close', save: 'Save image', share: 'Share', replay: 'Replay', saved: 'Image saved.', failed: 'Could not create the image. Try again.', audio: 'Audio could not play. Continuing muted.', shareFailed: 'Sharing failed. Save the image instead.', heading: (n) => `${n} source ${plural(n, 'event', 'events')}`, pickerTitle: 'Pick a stat for your ticket', change: 'Pick ticket stat', title: `Eventernote ${FACTS.year} Recap`, lead: [`Your ${FACTS.year}`, 'on the road.'], start: 'Start', loading: 'Loading', none: 'No events logged this year', credits: 'Sources and audio', source: (n) => `${n} public Eventernote ${plural(n, 'entry', 'entries')}. Entries are not attendance records.`, music: 'Music: “Bit Quest” by Kevin MacLeod (incompetech.com), CC BY 4.0, excerpted with volume adjusted. Sound effects: Kenney, CC0.', switch: '日本語に切り替える', previous: 'Previous page', next: 'Next page', sound: 'Sound' }
+};
+
+const current = () => PAGES[state.page];
+const settledTime = () => Math.min(current().duration - 0.05, timeAt(current().marks.settled + 2));
+const modalOpen = () => state.sheet || state.picker;
+const running = () => state.started && !state.paused && !state.holding && !modalOpen() && !document.hidden;
+
+const label = (selector, text) => {
+  const element = $(selector);
+  element.textContent = text;
+  element.setAttribute('aria-label', text);
+};
+
+const syncControls = () => {
+  const t = UI[state.locale];
+  const { id, wait } = current();
+  const device = $('#device');
+  const recIds = FACTS.records[id];
+  document.documentElement.lang = state.locale;
+  document.title = t.title;
+  $('h1').textContent = t.title;
+  $('#credits').textContent = t.credits;
+  $('#source').textContent = t.source(FACTS.events);
+  $('#music').textContent = t.music;
+  $('#year').textContent = FACTS.year;
+  $('#landing').hidden = state.started;
+  $('#lead').replaceChildren(...t.lead.map((line) => Object.assign(document.createElement('span'), { textContent: line })));
+  $('#start').disabled = !state.ready || !FACTS.events;
+  label('#start', !state.ready ? t.loading : FACTS.events ? t.start : t.none);
+  device.lang = state.locale;
+  device.dataset.page = id;
+  device.dataset.paused = String(state.paused);
+  $('#records').hidden = !state.started || !recIds?.length || id === 'keep';
+  if (recIds?.length) {
+    const recBtn = $('#records');
+    recBtn.textContent = t.records;
+    recBtn.dataset.count = String(recIds.length);
+    recBtn.setAttribute('aria-label', t.recordsAria(recIds.length));
+  }
+  $('#resume').hidden = !state.started || !state.paused || modalOpen() || Boolean(wait);
+  label('#resume', t.resume);
+  label('#save', t.save);
+  label('#share', t.share);
+  label('#replay', t.replay);
+  label('#close', t.close);
+  label('#picker-close', t.close);
+  $('#locale').setAttribute('aria-label', t.switch);
+  $('#mute').setAttribute('aria-label', t.sound);
+  $('#mute').setAttribute('aria-pressed', String(!state.muted));
+  $('#prev').setAttribute('aria-label', t.previous);
+  $('#next').setAttribute('aria-label', t.next);
+  label('#change', t.change);
+  $('#keepbar').hidden = id !== 'keep';
+  $('#change').hidden = id !== 'keep' || Object.keys(STYLES).length < 2;
+  for (const zone of ['#prev', '#next']) $(zone).hidden = !state.started;
+};
+
+const render = () => {
+  if (!FACTS.events) return;
+  const total = Math.round(current().duration * TIMELINE.fps);
+  const frame = Math.min(total - 1, Math.round(state.local * TIMELINE.fps)) / TIMELINE.fps;
+  const key = `${state.page}|${frame}|${state.locale}|${state.style}|${state.muted}`;
+  if (key === state.key) return;
+  state.key = key;
+  const svg = $('#stage');
+  svg.innerHTML = renderPage(state.page, frame, { locale: state.locale, muted: state.muted, style: state.style });
+  svg.setAttribute('aria-label', describePage(state.page, state.locale, state.style));
+};
+
+const rebase = () => {
+  state.base = performance.now() - state.local * 1000;
+  startMusic();
+  scheduleEffects();
+  syncControls();
+  render();
+};
+
+const goTo = (index, local) => {
+  state.page = clamp(index, 0, PAGES.length - 1);
+  state.local = local ?? (reducedMotion.matches ? settledTime() : 0);
+  state.paused = reducedMotion.matches;
+  $('#status').textContent = '';
+  rebase();
+};
+
+const navigate = (direction) => {
+  if (!state.started || modalOpen()) return;
+  if (direction > 0 && state.page === PAGES.length - 1) return;
+  if (direction < 0 && !reducedMotion.matches && state.local > 1.8) goTo(state.page);
+  else goTo(state.page + direction);
+};
+
+const setModalInert = (activeDialog) => {
+  for (const el of [...$('#device').children, $('footer')]) {
+    el.inert = Boolean(activeDialog) && el !== activeDialog;
+  }
+};
+
+const openPicker = (open) => {
+  if (open) state.paused = true;
+  state.picker = open;
+  const dialog = $('#picker');
+  dialog.hidden = !open;
+  setModalInert(open ? dialog : null);
+  if (open) {
+    const L = state.locale;
+    $('#picker-title').textContent = UI[L].pickerTitle;
+    const list = $('#picker-list');
+    list.replaceChildren(...Object.entries(STYLES).map(([key, opt]) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.style = key;
+      btn.setAttribute('aria-pressed', String(key === state.style));
+      const stat = `${opt[L].stat ?? opt.value}${opt[L].stat || L === 'ja' ? '' : ' '}${opt[L].unit}`;
+      const bEl = document.createElement('b');
+      bEl.textContent = `${opt[L].label ? `${opt[L].label}: ` : ''}${stat}`;
+      const sEl = document.createElement('span');
+      sEl.textContent = opt[L].detail.join(' ');
+      btn.append(bEl, sEl);
+      btn.addEventListener('click', () => {
+        state.style = key;
+        openPicker(false);
+        $('#status').textContent = factSentence(state.locale, state.style);
+      });
+      li.append(btn);
+      return li;
+    }));
+    const active = list.querySelector('button[aria-pressed="true"]') || $('#picker-close');
+    active.focus();
+  } else $('#change').focus();
+  rebase();
+};
+
+const openSheet = (open) => {
+  if (open) state.paused = true;
+  state.sheet = open;
+  const dialog = $('#sheet');
+  dialog.hidden = !open;
+  setModalInert(open ? dialog : null);
+  if (open) {
+    const ids = FACTS.records[current().id];
+    $('#sheet-title').textContent = UI[state.locale].heading(ids.length);
+    $('#list').innerHTML = ids.map((id) => {
+      const [date, name, venue] = EVENTS[id];
+      return `<li><a href="https://www.eventernote.com/events/${encodeURIComponent(id)}" target="_blank" rel="noreferrer"><b>${dayText(date, state.locale)}</b> ${escapeXml(name)}</a><span>${escapeXml(venue)}</span></li>`;
+    }).join('');
+    $('#close').focus();
+  } else $('#records').focus();
+  rebase();
+};
+
+const keepsakeBlob = async () => {
+  const image = new Image();
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(keepsakeDocument(state.locale, state.style))}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('empty image');
+  return blob;
+};
+
+const fileName = () => `eventernote-${FACTS.year}-${state.style || 'event'}${FACTS.favoritesOnly ? '-favorites' : ''}-${state.locale}.png`;
+
+const downloadTicket = (blob, name) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('#status').textContent = UI[state.locale].saved;
+};
+
+const save = async () => {
+  const name = fileName();
+  try {
+    downloadTicket(await keepsakeBlob(), name);
+  } catch {
+    $('#status').textContent = UI[state.locale].failed;
+  }
+};
+
+const share = async () => {
+  const name = fileName();
+  state.paused = true;
+  rebase();
+  try {
+    const file = new File([await keepsakeBlob()], name, { type: 'image/png' });
+    if (!navigator.canShare?.({ files: [file] })) {
+      downloadTicket(file, name);
+      return;
+    }
+    await navigator.share({ files: [file] });
+  } catch (error) {
+    if (error.name !== 'AbortError') $('#status').textContent = UI[state.locale].shareFailed;
+  }
+};
+
+const start = async () => {
+  if (!state.ready || !FACTS.events || state.started) return;
+  $('#start').disabled = true;
+  const audioReady = unlockSound();
+  state.started = true;
+  goTo(state.page);
+  $('#next').focus({ preventScroll: true });
+  await audioReady;
+  rebase();
+};
+
+const bindZone = (zone) => {
+  let timer = 0;
+  let down = false;
+  const release = (tap) => {
+    if (!down) return;
+    down = false;
+    clearTimeout(timer);
+    if (state.holding) {
+      state.holding = false;
+      rebase();
+    } else if (tap) navigate(Number(zone.dataset.direction));
+  };
+  zone.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || modalOpen()) return;
+    down = true;
+    timer = setTimeout(() => {
+      state.holding = true;
+      stopMusic();
+      stopEffects();
+    }, HOLD_MS);
+  });
+  zone.addEventListener('pointerup', () => release(true));
+  zone.addEventListener('pointercancel', () => release(false));
+  zone.addEventListener('pointerleave', () => release(false));
+  zone.addEventListener('click', (event) => event.detail === 0 && navigate(Number(zone.dataset.direction)));
+  zone.addEventListener('contextmenu', (event) => event.preventDefault());
+};
+
+const tick = (now) => {
+  const stalled = now - state.last > STALL_MS;
+  state.last = now;
+  if (running() && stalled) rebase();
+  if (running()) {
+    const page = current();
+    state.local = Math.max(0, (now - state.base) / 1000);
+    if (state.page < PAGES.length - 1 && !page.wait && state.local >= page.duration) {
+      state.page += 1;
+      state.local = 0;
+      state.base = now;
+      scheduleDuck();
+      scheduleEffects();
+      syncControls();
+    }
+    render();
+  }
+  requestAnimationFrame(tick);
+};
+
+bindZone($('#prev'));
+bindZone($('#next'));
+$('#change').addEventListener('click', () => openPicker(true));
+$('#picker-close').addEventListener('click', () => openPicker(false));
+$('#locale').addEventListener('click', () => {
+  state.locale = state.locale === 'ja' ? 'en' : 'ja';
+  syncControls();
+  render();
+});
+$('#mute').addEventListener('click', toggleSound);
+$('#start').addEventListener('click', start);
+$('#records').addEventListener('click', () => openSheet(true));
+$('#resume').addEventListener('click', () => {
+  state.paused = false;
+  rebase();
+});
+$('#close').addEventListener('click', () => openSheet(false));
+$('#save').addEventListener('click', save);
+$('#share').addEventListener('click', share);
+$('#replay').addEventListener('click', () => goTo(0));
+const onZone = (event) => event.key === ' ' && !modalOpen() && event.target.matches?.('#prev, #next');
+
+document.addEventListener('keydown', (event) => {
+  if (onZone(event)) event.preventDefault();
+  if (!state.started || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (modalOpen()) {
+    const dialog = state.sheet ? $('#sheet') : $('#picker');
+    if (event.key === 'Escape') {
+      if (state.sheet) openSheet(false);
+      else openPicker(false);
+    } else if (event.key === 'Tab') {
+      const items = [...dialog.querySelectorAll('button, a[href]')];
+      if (!items.length) return;
+      const first = items[0];
+      const last = items.at(-1);
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+  if (event.key === 'ArrowRight') navigate(1);
+  else if (event.key === 'ArrowLeft') navigate(-1);
+  else if (event.key === 'p' || (event.key === ' ' && (event.target === document.body || onZone(event)))) {
+    event.preventDefault();
+    state.paused = !state.paused;
+    rebase();
+  }
+});
+document.addEventListener('keyup', (event) => {
+  if (onZone(event)) event.preventDefault();
+});
+document.addEventListener('visibilitychange', rebase);
+reducedMotion.addEventListener('change', () => {
+  if (modalOpen()) state.paused = reducedMotion.matches;
+  else goTo(state.page);
+});
+
+window.duration = TOTAL;
+window.pages = PAGES.map(({ id, start, duration }) => ({ id, start, duration }));
+window.setLocale = (locale) => {
+  state.locale = locale === 'en' ? 'en' : 'ja';
+  syncControls();
+  render();
+};
+window.setStyle = (style) => {
+  if (style in STYLES) state.style = style;
+  syncControls();
+  render();
+};
+window.setCapture = (on = true) => {
+  if (on) document.body.dataset.capture = 'on';
+  else delete document.body.dataset.capture;
+};
+window.seekPage = (page, seconds) => {
+  const index = typeof page === 'string' ? PAGES.findIndex((p) => p.id === page) : page;
+  Object.assign(state, { page: clamp(index, 0, PAGES.length - 1), paused: true, holding: false, sheet: false, picker: false, muted: true, started: true });
+  state.local = clamp(seconds ?? settledTime(), 0, current().duration);
+  $('#sheet').hidden = true;
+  $('#picker').hidden = true;
+  setModalInert(null);
+  rebase();
+  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve({ page: current().id, index: state.page, seconds: state.local, locale: state.locale, style: state.style }))));
+};
+window.seek = (seconds) => {
+  const t = clamp(seconds, 0, TOTAL);
+  const page = pageAt(t);
+  return window.seekPage(page.index, t - page.start);
+};
+window.snapshot = () => ({ page: current().id, index: state.page, local: state.local, started: state.started, ready: state.ready, running: running(), paused: state.paused });
+window.play = () => {
+  state.paused = false;
+  rebase();
+};
+
+const params = new URLSearchParams(location.hash.slice(1));
+if (params.has('lang')) state.locale = params.get('lang') === 'en' ? 'en' : 'ja';
+if (params.get('style') in STYLES) state.style = params.get('style');
+if (params.has('capture')) window.setCapture();
+if (params.has('page')) goTo(Number(params.get('page')) - 1);
+else goTo(0);
+requestAnimationFrame(tick);
+window.ready = Promise.all([document.fonts.ready, document.readyState === 'complete' ? null : new Promise((resolve) => addEventListener('load', resolve, { once: true }))]).then(() => {
+  state.ready = true;
+  state.key = '';
+  syncControls();
+  render();
+});

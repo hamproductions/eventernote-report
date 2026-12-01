@@ -9,7 +9,7 @@ export interface EventRange {
 }
 
 /** Attended events for one person: same endpoint, cache key and date filtering as the dashboard. */
-export function useAttendedEvents(userId: string | null, range: EventRange) {
+export function useAttendedEvents(userId: string | null, range: EventRange, options: { includeProfile?: boolean; cutoffDate?: string } = {}) {
   const params = new URLSearchParams();
   if (range.start) params.set('startDate', range.start);
   if (range.end) params.set('endDate', range.end);
@@ -31,17 +31,17 @@ export function useAttendedEvents(userId: string | null, range: EventRange) {
   const profile = useQuery<{ data: { displayName: string; username: string } }>({
     queryKey: ['compare-name', userId],
     queryFn: () => fetchJson(`/api/user-profile/${encodeURIComponent(userId!)}`, 'Could not load profile'),
-    enabled: !!userId && events.isSuccess,
+    enabled: options.includeProfile !== false && !!userId && events.isSuccess,
     staleTime: 1000 * 60 * 60
   });
 
   const attended = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = options.cutoffDate ?? new Date().toISOString().slice(0, 10);
     return (events.data?.data.events ?? []).filter((event) => {
       const date = event.date.slice(0, 10);
       return date <= today && (!range.start || date >= range.start) && (!range.end || date <= range.end);
     });
-  }, [events.data, range.start, range.end]);
+  }, [events.data, range.start, range.end, options.cutoffDate]);
 
   return {
     events: attended,

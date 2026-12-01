@@ -1,1 +1,1 @@
-export default 'Eventernote 2026 Recap';
+export default 'Eventernote 2026まとめ';

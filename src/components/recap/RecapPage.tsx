@@ -13,7 +13,7 @@ type Locale = 'ja' | 'en';
 const COPY = {
   ja: {
     brand: 'Eventernote',
-    title: `${RECAP_YEAR} 現場まとめ`,
+    title: `Eventernote ${RECAP_YEAR}まとめ`,
     subtitle: 'EventernoteのユーザーIDを入力して、今年の現場ログを振り返る。',
     placeholder: 'Eventernote ID',
     inputLabel: 'Eventernote ユーザーID',
@@ -34,7 +34,7 @@ const COPY = {
     emptyFav: `現在のお気に入り出演者の${RECAP_YEAR}年イベントはまだありません。`,
     empty: (id: string) => `${id} の${RECAP_YEAR}年イベントはまだありません。`,
     futureNote: (n: number) => `今後の予定 ${n}件は開催日を過ぎてから集計されます。`,
-    iframeTitle: `Eventernote ${RECAP_YEAR} 現場まとめ`
+    iframeTitle: `Eventernote ${RECAP_YEAR}まとめ`
   },
   en: {
     brand: 'Eventernote',

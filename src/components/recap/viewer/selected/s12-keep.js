@@ -17,7 +17,7 @@ const keepsake = (L, style, surround) => {
   let out = `<defs><linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="-52" y1="91" x2="412" y2="359">${foil}</linearGradient></defs>`;
   out += rect(0, 0, KEEP.w, KEEP.h, surround) + path(cut(0), 'url(#foil)') + path(cut(4), C.ink);
   const cx = KEEP.w / 2;
-  out += txt(`EVENTERNOTE ${FACTS.year}`, cx, 34, 18, { f: 'num', fill: C.cyan, anchor: 'middle', max: 316 });
+  out += txt(ja ? `Eventernote ${FACTS.year}まとめ` : `Eventernote ${FACTS.year} Recap`, cx, 34, 18, { f: ja ? 'ui' : 'num', fill: C.cyan, anchor: 'middle', max: 316 });
   const metaParts = [FACTS.handle, FACTS.favoritesOnly ? (ja ? 'お気に入りのみ' : 'FAVORITES') : ''].filter(Boolean);
   if (metaParts.length) {
     out += text(metaParts.join(' · '), cx, 55, 13, { fill: C.page, anchor: 'middle', max: 316 });

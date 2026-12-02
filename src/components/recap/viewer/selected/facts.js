@@ -225,7 +225,7 @@ const deriveFacts = (log) => {
   const roam = artists.map((a) => ({ a, stops: [...groupBy(a.rows.filter((e) => e.venueId), (e) => e.venueId).values()] })).sort((x, y) => y.stops.length - x.stops.length || y.a.events - x.a.events)[0];
   if (roam?.stops.length > 1) {
     const names = roam.stops.map(([e]) => e.venue);
-    facts.roam = { name: roam.a.name, venues: roam.stops.length, names, sources: roam.stops.map(list => ids(list)), more: Math.max(0, roam.stops.length - names.length) };
+    facts.roam = { name: roam.a.name, venues: roam.stops.length, names, visits: roam.stops.map(list => datesOf(list).length), sources: roam.stops.map(list => ids(list)), more: Math.max(0, roam.stops.length - names.length) };
     records.gap = ids(roam.a.rows.filter((e) => e.venueId));
   }
 

@@ -71,7 +71,7 @@ const sceneLayout = (id, locale) => {
   if (id === 'venue' && facts.venue) return sessionGroups(facts.venue.chapters, 204, 232, 42);
   if (id === 'places' && facts.places) return { rows: [], bottom: 550 + Math.ceil(placeList().all.length / 2) * 36 };
   if (id === 'lineup' && facts.lineup) return { rows: [], bottom: 108 + lineupRows().reduce((sum, row) => sum + row.height, 0) + (facts.lineupTied ? 36 : 0) };
-  if (id === 'gap' && facts.roam) return layoutRows(facts.roam.names, 248, 324, 26, 44);
+  if (id === 'gap' && facts.roam) return layoutRows(facts.roam.names, 248, 266, 26, 44);
   if (id === 'busiestWeekend' && facts.busiestWeekend) {
     const cols = [facts.busiestWeekend.sat, facts.busiestWeekend.sun].map(date => layoutRows(facts.busiestWeekend.strips.filter(item => item.date === date), 250, 128, 15, 94));
     return { cols, bottom: Math.max(...cols.map(col => col.bottom)) };

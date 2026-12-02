@@ -1,15 +1,20 @@
-const sound = { context: null, buffers: null, music: null, level: null, output: null, effects: [] };
+const sound = { context: null, buffers: null, music: null, level: null, output: null, effects: [], musicOffset: 0, musicStartedAt: 0 };
 
 const stopEffects = () => {
   for (const source of sound.effects.splice(0)) source.stop();
 };
 
 const stopMusic = () => {
+  if (sound.music && sound.context) {
+    const elapsed = Math.max(0, sound.context.currentTime - sound.musicStartedAt);
+    sound.musicOffset = (sound.musicOffset + elapsed) % TIMELINE.loop;
+  }
   sound.music?.stop();
   sound.music = null;
 };
 
-const audible = () => sound.buffers && !state.muted && running();
+const audible = () => Boolean(sound.buffers && !state.muted && running());
+const musicAudible = () => Boolean(sound.buffers && !state.muted && state.started && !state.userPaused && !document.hidden);
 
 const playEffect = (cue, when) => {
   const source = sound.context.createBufferSource();
@@ -41,8 +46,12 @@ const scheduleDuck = () => {
   const gain = sound.level.gain;
   const now = sound.context.currentTime;
   const full = TIMELINE.music.gain;
-  const silence = silenceFor(current());
   gain.cancelScheduledValues(now);
+  if (!running()) {
+    gain.setValueAtTime(full, now);
+    return;
+  }
+  const silence = silenceFor(current());
   const inside = silence && state.local >= silence.from && state.local < silence.to;
   gain.setValueAtTime(inside ? 0 : full, now);
   if (!silence || state.local >= silence.to) return;
@@ -56,15 +65,23 @@ const scheduleDuck = () => {
 };
 
 const startMusic = () => {
-  stopMusic();
-  if (!audible()) return;
+  if (!musicAudible()) {
+    stopMusic();
+    return;
+  }
+  if (sound.music) {
+    scheduleDuck();
+    return;
+  }
   const source = sound.context.createBufferSource();
   sound.level = sound.context.createGain();
   source.buffer = sound.buffers.music;
   source.loop = true;
   source.loopEnd = Math.min(TIMELINE.loop, source.buffer.duration);
   source.connect(sound.level).connect(sound.output);
-  source.start(sound.context.currentTime + 0.03, (current().start + state.local) % TIMELINE.loop);
+  const startAt = sound.context.currentTime + 0.03;
+  source.start(startAt, sound.musicOffset % TIMELINE.loop);
+  sound.musicStartedAt = startAt;
   sound.music = source;
   scheduleDuck();
 };

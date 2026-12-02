@@ -4,7 +4,8 @@ import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
 import { PillGroup } from "./PillGroup";
 import { InfoTip } from "./InfoTip";
-import { formatDate, formatDisplayDate } from "~/shared/utils/dateUtils";
+import { formatDate } from "~/shared/utils/dateUtils";
+import { useLocale } from "~/contexts/LocaleContext";
 
 interface FavoriteArtist {
   name: string;
@@ -27,14 +28,14 @@ interface FilterControlsProps {
 }
 
 const PRESETS = [
-  ["thisYear", "This year"],
-  ["last30Days", "30 days"],
-  ["last6Months", "6 months"],
-  ["lastYear", "Last year"],
-  ["last2Years", "2 years"],
-  ["last3Years", "3 years"],
-  ["allTime", "All time"],
-  ["custom", "Custom"]
+  ["thisYear", "This year", "今年"],
+  ["last30Days", "30 days", "30日間"],
+  ["last6Months", "6 months", "6か月"],
+  ["lastYear", "Last year", "昨年"],
+  ["last2Years", "2 years", "2年間"],
+  ["last3Years", "3 years", "3年間"],
+  ["allTime", "All time", "全期間"],
+  ["custom", "Custom", "期間を指定"]
 ] as const;
 
 const YEARS = Array.from({ length: new Date().getFullYear() - 2008 }, (_, index) => new Date().getFullYear() - index);
@@ -62,6 +63,7 @@ export function FilterControls({
   onFilterByFavoritesChange,
   onActivePresetChange
 }: FilterControlsProps) {
+  const { t, localeTag } = useLocale();
   const value = activePreset === null ? "custom" : activePreset;
 
   return (
@@ -75,20 +77,20 @@ export function FilterControls({
           pr={{ base: "6", lg: "0" }}
         >
           <PillGroup
-            label="Date range"
+            label={t("Date range", "期間")}
             value={value}
-            options={PRESETS}
+            options={PRESETS.map(([key, english, japanese]) => [key, t(english, japanese)] as const)}
             onChange={(key) => (key === "custom" ? onActivePresetChange(null) : onPresetChange(key))}
           />
         </Box>
 
         <select
-          aria-label="Pick a year"
+          aria-label={t("Pick a year", "年を選択")}
           value={activePreset?.startsWith("year-") ? activePreset : ""}
           onChange={(e) => e.target.value && onPresetChange(e.target.value)}
           className={dateInput}
         >
-          <option value="">Pick year…</option>
+          <option value="">{t("Pick year…", "年を選択…")}</option>
           {YEARS.map((year) => (
             <option key={year} value={`year-${year}`}>{year}</option>
           ))}
@@ -98,15 +100,15 @@ export function FilterControls({
           <HStack gap="2">
             <input
               type="date"
-              aria-label="Start date"
+              aria-label={t("Start date", "開始日")}
               value={dateRange.startDate ? formatDate(dateRange.startDate) : ""}
               onChange={(e) => onDateRangeChange({ ...dateRange, startDate: e.target.value ? new Date(`${e.target.value}T00:00:00`) : null })}
               className={dateInput}
             />
-            <Text size="sm" color="fg.muted">to</Text>
+            <Text size="sm" color="fg.muted">{t("to", "〜")}</Text>
             <input
               type="date"
-              aria-label="End date"
+              aria-label={t("End date", "終了日")}
               value={dateRange.endDate ? formatDate(dateRange.endDate) : ""}
               onChange={(e) => onDateRangeChange({ ...dateRange, endDate: e.target.value ? new Date(`${e.target.value}T00:00:00`) : null })}
               className={dateInput}
@@ -114,7 +116,7 @@ export function FilterControls({
           </HStack>
         ) : (
           <Text size="sm" color="fg.muted" fontVariantNumeric="tabular-nums" whiteSpace="nowrap">
-            {dateRange.startDate ? formatDisplayDate(dateRange.startDate) : "First event"} to {dateRange.endDate ? formatDisplayDate(dateRange.endDate) : "today"}
+            {dateRange.startDate ? dateRange.startDate.toLocaleDateString(localeTag, { year: "numeric", month: "short", day: "numeric" }) : t("First event", "最初のイベント")} {t("to", "〜")} {dateRange.endDate ? dateRange.endDate.toLocaleDateString(localeTag, { year: "numeric", month: "short", day: "numeric" }) : t("today", "今日")}
           </Text>
         )}
       </HStack>
@@ -128,16 +130,16 @@ export function FilterControls({
         onCheckedChange={(details) => onFilterByFavoritesChange(details.checked)}
       >
         {favoritesFailed
-          ? "Favorites unavailable"
+          ? t("Favorites unavailable", "お気に入りを取得できません")
           : favoriteArtists === undefined
-          ? "Favorites only (loading…)"
+          ? t("Favorites only (loading…)", "お気に入りのみ（読み込み中…）")
           : favoriteArtists.length
-            ? `Favorites only (${favoriteArtists.length})`
-            : "No favorites on profile"}
+            ? t(`Favorites only (${favoriteArtists.length})`, `お気に入りのみ（${favoriteArtists.length}組）`)
+            : t("No favorites on profile", "プロフィールにお気に入りがありません")}
       </Switch>
-      <InfoTip label="Favorites only">
-        Limits every section to events where at least one artist you marked as a favorite on Eventernote performed
-        {favoriteArtists?.length ? `: ${favoriteArtists.map((artist) => artist.name).join(", ")}` : ""}. Events Without Favorites still compares against all events.
+      <InfoTip label={t("Favorites only", "お気に入りのみ")}>
+        {t("Limits every section to events where at least one artist you marked as a favorite on Eventernote performed", "Eventernoteでお気に入りに登録したアーティストが出演したイベントだけを、すべてのセクションで表示します")}
+        {favoriteArtists?.length ? `: ${favoriteArtists.map((artist) => artist.name).join(", ")}` : ""}{t(". Events Without Favorites still compares against all events.", "。お気に入り以外のイベントも、すべてのイベントと比較します。")}
       </InfoTip>
       </HStack>
     </HStack>

@@ -1,4 +1,5 @@
 import { encode } from 'uqr';
+import type { Locale } from '~/contexts/LocaleContext';
 
 export const RECEIPT_FONT = '"BIZ UDGothic", "Osaka-Mono", "MS Gothic", monospace';
 
@@ -10,6 +11,7 @@ export interface ReceiptRow {
 }
 
 export interface ReceiptData {
+  locale: Locale;
   title: string;
   period: string;
   userId: string;
@@ -28,11 +30,66 @@ export interface ReceiptData {
   since: string | null;
 }
 
-const WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+const RECEIPT_COPY = {
+  en: {
+    receiptFor: 'RECEIPT FOR ',
+    favoritesOnly: 'FAVORITES ONLY',
+    event: 'EVENT',
+    date: 'DATE',
+    qty: 'QTY',
+    moreEvents: ' MORE EVENTS',
+    noEvents: 'NO EVENTS IN THIS PERIOD',
+    itemCount: 'ITEM COUNT:',
+    totalEvents: 'TOTAL EVENTS:',
+    topArtists: 'TOP ARTISTS',
+    artist: 'ARTIST',
+    amount: 'AMT',
+    topVenues: 'TOP VENUES',
+    venue: 'VENUE',
+    firstEvent: 'FIRST EVENT',
+    daysOut: 'DAYS OUT',
+    artists: 'ARTISTS',
+    venues: 'VENUES',
+    total: 'TOTAL',
+    thanks: 'THANK YOU FOR VISITING!',
+    scan: 'SCAN FOR YOUR FULL REPORT'
+  },
+  ja: {
+    receiptFor: '宛名: ',
+    favoritesOnly: 'お気に入りアーティストのイベントのみ',
+    event: 'イベント',
+    date: '日付',
+    qty: '順位',
+    moreEvents: '件のイベントを省略',
+    noEvents: 'この期間にイベントはありません',
+    itemCount: '掲載件数:',
+    totalEvents: 'イベント総数:',
+    topArtists: 'アーティスト別参加回数',
+    artist: 'アーティスト',
+    amount: '回数',
+    topVenues: '会場別参加回数',
+    venue: '会場',
+    firstEvent: '初回参加',
+    daysOut: '参加日数',
+    artists: 'アーティスト数',
+    venues: '会場数',
+    total: '総イベント数',
+    thanks: 'ご利用ありがとうございました',
+    scan: '全レポートを見るにはスキャンしてください'
+  }
+} as const;
+
+const receiptCopy = (locale: Locale) => RECEIPT_COPY[locale];
+
+function printedDate(date: Date, locale: Locale) {
+  const options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
+  const formatted = new Intl.DateTimeFormat(locale === 'ja' ? 'ja-JP' : 'en-US', options).format(date);
+  return locale === 'ja' ? formatted : formatted.toUpperCase();
+}
 
 export function receiptText(data: ReceiptData) {
-  return [data.title, data.period, data.cardholder, data.userId, ...data.events.flatMap(row => [row.name, row.detail || '']), ...data.artists.map(row => row.name), ...data.venues.map(row => row.name), data.url]
+  const copy = receiptCopy(data.locale);
+  return [data.title, data.period, data.cardholder, data.userId, printedDate(data.printedAt, data.locale), ...Object.values(copy), ...data.events.flatMap(row => [row.name, row.detail || '', row.amount]), ...data.artists.flatMap(row => [row.name, row.amount]), ...data.venues.flatMap(row => [row.name, row.amount]), data.url]
     .join('')
     .toUpperCase() + '0123456789:#*-/.,()!?@x ';
 }
@@ -45,14 +102,14 @@ export async function loadReceiptFont(data: ReceiptData) {
   ]);
 }
 
-export function rankRows<T>(items: [T, number][], toName: (item: T) => string, limit: number): ReceiptRow[] {
+export function rankRows<T>(items: [T, number][], toName: (item: T) => string, limit: number, locale: Locale = 'en'): ReceiptRow[] {
   const rows: ReceiptRow[] = [];
   let rank = 0;
   let previous: number | null = null;
   items.slice(0, limit).forEach(([item, count], index) => {
     if (count !== previous) rank = index + 1;
     previous = count;
-    rows.push({ rank, name: toName(item), amount: `x${count}` });
+    rows.push({ rank, name: toName(item), amount: locale === 'ja' ? `${count}回` : `x${count}` });
   });
   return rows;
 }
@@ -80,6 +137,7 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
 }
 
 export function drawReceipt(data: ReceiptData, width: number) {
+  const copy = receiptCopy(data.locale);
   const unit = width / 384;
   const pad = Math.round(2 * unit);
   const body = Math.round(20 * unit);
@@ -131,7 +189,7 @@ export function drawReceipt(data: ReceiptData, width: number) {
   const space = (height = line / 2) => ops.push(() => height);
 
   const table = (heading: string, amountLabel: string, rows: ReceiptRow[]) => {
-    pair(`QTY ${heading}`, amountLabel);
+    pair(copy.qty + ' ' + heading, amountLabel);
     rule();
     for (const row of rows) {
       measure.font = font(body);
@@ -158,43 +216,42 @@ export function drawReceipt(data: ReceiptData, width: number) {
   space(Math.round(line * 0.8));
   text(data.title, { size: Math.round(body * 2), bold: true, align: 'center', gap: Math.round(line * 0.2) });
   text(data.period, { align: 'center', gap: line });
-  text(`RECEIPT FOR ${data.cardholder}`);
+  text(copy.receiptFor + data.cardholder);
   if (data.cardholder !== data.userId) text(`@${data.userId}`);
-  if (data.favoritesOnly) text('FAVORITES ONLY');
-  const printed = data.printedAt;
-  text(`${WEEKDAYS[printed.getDay()]}, ${MONTHS[printed.getMonth()]} ${printed.getDate()}, ${printed.getFullYear()}`);
+  if (data.favoritesOnly) text(copy.favoritesOnly);
+  text(printedDate(data.printedAt, data.locale));
   rule();
 
   if (data.events.length) {
-    table('EVENT', 'DATE', data.events);
-    if (data.eventsOmitted > 0) text(`... ${data.eventsOmitted} MORE EVENTS`, { align: 'center' });
+    table(copy.event, copy.date, data.events);
+    if (data.eventsOmitted > 0) text(data.locale === 'ja' ? data.eventsOmitted + copy.moreEvents : '... ' + data.eventsOmitted + copy.moreEvents, { align: 'center' });
   } else {
-    text('NO EVENTS IN THIS PERIOD', { align: 'center' });
+    text(copy.noEvents, { align: 'center' });
   }
   rule();
-  pair('ITEM COUNT:', String(data.events.length));
-  pair('TOTAL EVENTS:', String(data.totalEvents), true);
+  pair(copy.itemCount, String(data.events.length));
+  pair(copy.totalEvents, String(data.totalEvents), true);
   rule();
 
   if (data.artists.length) {
-    text('TOP ARTISTS', { bold: true, align: 'center' });
-    table('ARTIST', 'AMT', data.artists);
+    text(copy.topArtists, { bold: true, align: 'center' });
+    table(copy.artist, copy.amount, data.artists);
     rule();
   }
   if (data.venues.length) {
-    text('TOP VENUES', { bold: true, align: 'center' });
-    table('VENUE', 'AMT', data.venues);
+    text(copy.topVenues, { bold: true, align: 'center' });
+    table(copy.venue, copy.amount, data.venues);
     rule();
   }
 
-  if (data.since) pair('FIRST EVENT', data.since);
-  pair('DAYS OUT', String(data.daysOut));
-  pair('ARTISTS', String(data.uniqueArtists));
-  pair('VENUES', String(data.uniqueVenues));
-  pair('TOTAL', String(data.totalEvents), true);
+  if (data.since) pair(copy.firstEvent, data.since);
+  pair(copy.daysOut, String(data.daysOut));
+  pair(copy.artists, String(data.uniqueArtists));
+  pair(copy.venues, String(data.uniqueVenues));
+  pair(copy.total, String(data.totalEvents), true);
   rule();
   space(line);
-  text('THANK YOU FOR VISITING!', { align: 'center', gap: Math.round(line * 0.4) });
+  text(copy.thanks, { align: 'center', gap: Math.round(line * 0.4) });
 
   const qr = encode(data.url, { ecc: 'M', border: 0 });
   const module = Math.max(2, Math.floor((inner * 0.42) / qr.size));
@@ -205,7 +262,7 @@ export function drawReceipt(data: ReceiptData, width: number) {
     }));
     return qr.size * module + Math.round(line * 0.4);
   });
-  text('SCAN FOR YOUR FULL REPORT', { size: Math.round(body * 0.84), align: 'center' });
+  text(copy.scan, { size: Math.round(body * 0.84), align: 'center' });
   text(data.url.replace(/^https?:\/\//, ''), { size: Math.round(body * 0.84), align: 'center', keepCase: true });
   space(line);
 

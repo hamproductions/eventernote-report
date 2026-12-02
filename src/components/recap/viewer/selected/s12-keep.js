@@ -37,7 +37,7 @@ const keepsake = (L, style, surround, artistMetric = 'count', attendance = null,
   let out = `<defs><linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="-52" y1="91" x2="412" y2="359">${foil}</linearGradient></defs>`;
   out += rect(0, 0, KEEP.w, height, surround) + path(cut(0), 'url(#foil)') + path(cut(4), C.ink);
   const cx = KEEP.w / 2;
-  out += txt(ja ? `Eventernote ${FACTS.year}まとめ` : `Eventernote ${FACTS.year} Recap`, cx, 34, 18, { f: ja ? 'ui' : 'num', fill: C.cyan, anchor: 'middle', max: 316 });
+  out += txt(`イベノまとめ ${FACTS.year}`, cx, 34, 18, { f: 'ui', fill: C.cyan, anchor: 'middle', max: 316 });
   if (FACTS.handle) {
     out += text(FACTS.handle, cx, 55, 13, { fill: C.page, anchor: 'middle', max: 316 });
   }
@@ -52,17 +52,25 @@ const keepsake = (L, style, surround, artistMetric = 'count', attendance = null,
       const value = isRate ? label : (counted ? String(n) : '');
       const valSize = isRate ? 12 : 15;
       const room = wide - (counted ? 16 : 0) - (value ? measure(value, valSize, 'num') + 6 : 0);
-      if (counted) out += txt(String(rank), x, y + rowHeight / 2 + 1.5, 15, { f: 'num', fill: C.cyan });
-      out += fitted(name, x + (counted ? 16 : 0), y + 3, isRate ? wide - 16 : Math.max(48, room), isRate ? rowHeight - 22 : rowHeight - 7, [rowHeight > 60 ? 17 : 15, 15, 13.5, 12], { middle: true });
-      if (value) out += txt(value, x + wide, y + (isRate ? rowHeight - 5 : rowHeight / 2 + 1.5), valSize, { f: 'num', fill: C.cyan, anchor: 'end' });
+      const nameX = x + (counted ? 16 : 0);
+      const nameWidth = isRate ? wide - 16 : Math.max(48, room);
+      const nameHeight = isRate ? rowHeight - 22 : rowHeight - 4;
+      const sizes = [rowHeight > 60 ? 17 : 15, 15, 13.5, 12];
+      const widthScale = [1, .95, .9, .85, .8].find(scale => wrap(name, 12, nameWidth / scale, 'jp').length * 12 * 1.05 <= nameHeight) ?? .8;
+      const nameFit = fit(name, nameWidth / widthScale, nameHeight, sizes, 'jp', 1.05);
+      const nameTop = y + 1 + Math.max(0, (nameHeight - nameFit.lines.length * nameFit.step) / 2) + nameFit.size * .9;
+      const baseline = nameTop + (nameFit.lines.length - 1) * nameFit.step / 2;
+      if (counted) out += txt(String(rank), x, baseline, 15, { f: 'num', fill: C.cyan });
+      out += group(`translate(${nameX} 0) scale(${widthScale} 1)`, block(nameFit.lines, 0, nameTop, nameFit.size, nameFit.step, { f: 'jp' }));
+      if (value) out += txt(value, x + wide, isRate ? y + rowHeight - 5 : baseline, valSize, { f: 'num', fill: C.cyan, anchor: 'end' });
     });
-    const note = [partial ? (ja ? `${partial.loaded}/${partial.total}組集計` : `${partial.loaded}/${partial.total} checked`) : '', tied ? tiedText(tied, counted, ja) : ''].filter(Boolean).join(' · ');
+    const note = partial ? (ja ? `${partial.loaded}/${partial.total}組集計` : `${partial.loaded}/${partial.total} checked`) : '';
     if (note) out += text(note, x + wide, 336 + extra, 12, { fill: C.page, anchor: 'end', max: wide });
   });
   if (!columns.length) out += fitted(moment.title, 22, 110, 316, 196, [36, 28, 22, 18, 15], {});
   out += rect(4, 348 + extra, 352, 98, C.page) + path(`M4 ${348 + extra}H356`, 'none', 'stroke="#666666" stroke-width="1" stroke-dasharray="4 3"');
   out += txt(String(FACTS.events), 26, 396 + extra, 46, { f: 'num', fill: C.ink, italic: true });
-  const totals = ja ? ['件のイベント', `現場 ${FACTS.dates}日`] : [`${plural(FACTS.events, 'event', 'events')}`, `${FACTS.dates} ${plural(FACTS.dates, 'day', 'days')} out`];
+  const totals = ja ? ['件のイベント', `参加 ${FACTS.dates}日`] : [`${plural(FACTS.events, 'event', 'events')}`, `${FACTS.dates} ${plural(FACTS.dates, 'day', 'days')}`];
   out += block(totals, 26, 415 + extra, 13.4, 16, { fill: C.ink });
   out += rect(174, 362 + extra, 1, 70, C.muted);
   const [stat, details] = option
@@ -83,17 +91,17 @@ SCENES.keep = {
   say: (L, style, _slot, artistMetric = 'count', attendance = null) => {
     const ja = L === 'ja';
     const line = (x, unit) => `${x.name}${x.label ? ` ${x.label}` : x.n > 1 ? ` ${x.n}${unit}` : ''}`;
-    const column = (ranking, unit) => { const { rows, tied } = ranking; return [...rows.map((x) => line(x, unit)), ...(tied ? [tiedText(tied, rows[0].n > 1, ja)] : [])]; };
+    const column = (ranking, unit) => ranking.rows.map(x => line(x, unit));
     const artistRank = artistMetric === 'rate' && attendance?.rows?.length ? rateRanking(attendance) : ticketRanking(FACTS.favorites.length ? FACTS.top.favArtists : FACTS.top.artists);
     const names = [...column(artistRank, ja ? '件' : ' events'), ...column(ticketRanking(FACTS.top.venues), ja ? '日' : ' dates')];
     if (!names.length) names.push(FACTS.moments[0].title);
-    return `${ja ? '記念チケット' : 'Memorial ticket'}: ${names.join(ja ? '、' : ', ')}. ${ja ? `登録${FACTS.events}件、登録日は${FACTS.dates}日` : `${FACTS.events} ${plural(FACTS.events, 'event', 'events')} logged, ${FACTS.dates} ${plural(FACTS.dates, 'date', 'dates')}`}. ${factSentence(L, style)}`;
+    return `${ja ? '記念チケット' : 'Summary ticket'}: ${names.join(ja ? '、' : ', ')}. ${ja ? `登録${FACTS.events}件、参加日数${FACTS.dates}日` : `${FACTS.events} ${plural(FACTS.events, 'event', 'events')} logged across ${FACTS.dates} ${plural(FACTS.dates, 'day', 'days')}`}. ${factSentence(L, style)}`;
   },
   draw: (b, L, { m, style, artistMetric, attendance, height = 467 }) => {
     const drop = spring((b - m.items[0]) * TIMELINE.beat, 150, 20);
-    const scale = Math.min(0.9444, (height - 66) / KEEP.h);
-    const cardHeight = Math.max(KEEP.h, (height - 66) / scale);
-    const card = group(`translate(${(W - KEEP.w * scale) / 2} 58) scale(${scale})`, keepsake(L, style, C.blue, artistMetric, attendance, cardHeight));
+    const scale = 0.9444;
+    const top = 58;
+    const card = group(`translate(${(W - KEEP.w * scale) / 2} ${top}) scale(${scale})`, keepsake(L, style, C.blue, artistMetric, attendance, KEEP.h), 'data-ticket="true"');
     return rect(0, 0, W, height, C.blue) + group(about(180, 260, 1, lerp(-9, 0, drop), 0, lerp(-540, 0, drop)), card);
   }
 };

@@ -7,6 +7,8 @@ import "cal-heatmap/cal-heatmap.css";
 import LegendLite from "cal-heatmap/plugins/LegendLite";
 import CalendarLabel from "cal-heatmap/plugins/CalendarLabel";
 import { useColorMode } from "~/contexts/ColorModeContext";
+import { useLocale } from "~/contexts/LocaleContext";
+import { formatDashboardNumber } from "./formatting";
 
 interface EventHeatmapProps {
   dateEventMap: Map<string, number>;
@@ -17,6 +19,7 @@ export function EventHeatmap({ dateEventMap }: EventHeatmapProps) {
   const legendRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { colorMode } = useColorMode();
+  const { t, localeTag } = useLocale();
 
   useEffect(() => {
     if (!heatmapRef.current || !dateEventMap || dateEventMap.size === 0) return;
@@ -76,7 +79,7 @@ export function EventHeatmap({ dateEventMap }: EventHeatmapProps) {
         domain: {
           type: "month",
           gutter: 4,
-          label: { text: "MMM", textAlign: "start", position: "top" }
+          label: { text: localeTag === 'ja-JP' ? 'M月' : 'MMM', textAlign: "start", position: "top" }
         },
         subDomain: {
           type: "ghDay",
@@ -91,11 +94,13 @@ export function EventHeatmap({ dateEventMap }: EventHeatmapProps) {
           Tooltip,
           {
             text: function (_date: Date, value: number | null, dayjsDate: any) {
-              return (
-                (value ? value : "No") +
-                " events on " +
-                dayjsDate.format("dddd, MMMM D, YYYY")
-              );
+              const date = typeof dayjsDate?.toDate === 'function' ? dayjsDate.toDate() : new Date(dayjsDate);
+              const formattedDate = new Intl.DateTimeFormat(localeTag, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(date);
+                if (!value) return t(`No events on ${formattedDate}`, `${formattedDate}の参加イベントはありません`);
+              const count = formatDashboardNumber(value, localeTag);
+              return localeTag === 'ja-JP'
+                ? `${formattedDate}：${count}件`
+                : `${count} ${t(value === 1 ? 'event' : 'events', value === 1 ? '件' : '件')} on ${formattedDate}`;
             }
           }
         ],
@@ -116,8 +121,9 @@ export function EventHeatmap({ dateEventMap }: EventHeatmapProps) {
             width: 30,
             textAlign: "start",
             text: () =>
-              ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) =>
-                i % 2 == 0 ? "" : d
+              Array.from({ length: 7 }, (_, i) => i % 2 === 0
+                ? ''
+                : new Intl.DateTimeFormat(localeTag, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i)))
               ),
             padding: [25, 0, 0, 0]
           }
@@ -132,17 +138,18 @@ export function EventHeatmap({ dateEventMap }: EventHeatmapProps) {
     return () => {
       window.clearTimeout(scrollToLatest);
       calendar.destroy();
+      document.getElementById('ch-tooltip')?.remove();
       heatmapTarget.remove();
       legendTarget.remove();
     };
-  }, [dateEventMap, colorMode]);
+  }, [dateEventMap, colorMode, localeTag, t]);
 
   return (
     <Card.Root>
       <Card.Header>
-        <Card.Title>Days you went out</Card.Title>
+        <Card.Title>{t("Days you went out", "参加した日")}</Card.Title>
         <Card.Description>
-          One square per day. Stronger blue means more events that day.
+          {t("One square per day. Stronger blue means more events that day.", "1マスが1日です。色が濃いほどその日のイベント数が多くなります。")}
         </Card.Description>
       </Card.Header>
       <Card.Body>
@@ -156,9 +163,9 @@ export function EventHeatmap({ dateEventMap }: EventHeatmapProps) {
           fontSize="xs"
           color="fg.muted"
         >
-          <Box>Less</Box>
+          <Box>{t("Less", "少ない")}</Box>
           <div ref={legendRef} />
-          <Box>More</Box>
+          <Box>{t("More", "多い")}</Box>
         </HStack>
       </Card.Body>
     </Card.Root>

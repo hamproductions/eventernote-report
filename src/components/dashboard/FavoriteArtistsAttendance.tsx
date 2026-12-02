@@ -3,6 +3,7 @@ import { css } from "styled-system/css";
 import * as Card from "~/components/ui/styled/card";
 import { Text } from "~/components/ui/text";
 import { InfoTip } from "./InfoTip";
+import { useLocale } from "~/contexts/LocaleContext";
 
 interface ArtistAttendanceData {
   name: string;
@@ -17,6 +18,7 @@ interface FavoriteArtistsAttendanceProps {
 }
 
 export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendanceProps) {
+  const { t } = useLocale();
   if (!artists.length) return null;
 
   const topArtists = [...artists].sort((a, b) => b.attended - a.attended).slice(0, 10);
@@ -30,9 +32,9 @@ export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendance
       <Card.Header>
         <HStack justifyContent="space-between" flexWrap="wrap" gap="2">
           <Box>
-            <Card.Title>Favorite Artists Attendance</Card.Title>
+            <Card.Title>{t("Favorite artists attendance", "お気に入りアーティストの参加状況")}</Card.Title>
             <Card.Description>
-              Your attendance rate for your top 10 favorite artists in this period
+              {t("Attendance among your top 10 favorite artists in this period.", "この期間にお気に入り登録したアーティスト上位10組への参加状況です。")}
             </Card.Description>
           </Box>
           <VStack gap="0" alignItems="flex-end">
@@ -40,8 +42,8 @@ export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendance
               {overallPct}%
             </Text>
             <Text size="xs" color="fg.muted" display="inline-flex" alignItems="center">
-              {totalAttended}/{totalEvents} artist appearances
-              <InfoTip label="Overall rate">Sum of Went ÷ sum of Total across these artists. An event with two favorites counts once for each.</InfoTip>
+              {t(`${totalAttended}/${totalEvents} artist appearances`, `出演機会 ${totalAttended}/${totalEvents}件`)}
+              <InfoTip label={t("Overall rate", "全体の参加率")}>{t("Attended appearances ÷ all appearances across these artists. An event with two favorites counts once for each.", "このアーティストたちの出演機会のうち、参加した数の割合です。お気に入りが2組出演したイベントは、それぞれに1回ずつ数えます。")}</InfoTip>
             </Text>
           </VStack>
         </HStack>
@@ -58,24 +60,24 @@ export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendance
             display={{ base: "none", md: "flex" }}
           >
             <Text size="xs" fontWeight="semibold" color="fg.muted" flex="1">
-              Artist
+              {t("Artist", "アーティスト")}
             </Text>
             <HStack gap="6" justifyContent="flex-end">
               <Text size="xs" fontWeight="semibold" color="fg.muted" w="68px" textAlign="right" display="inline-flex" alignItems="center" justifyContent="flex-end">
-                Went
-                <InfoTip label="Went">Events with this artist that you attended in this range.</InfoTip>
+                {t("Went", "参加")}
+                <InfoTip label={t("Went", "参加")}>{t("Events with this artist that you attended in this range.", "この期間にこのアーティストが出演し、参加したイベント数です。")}</InfoTip>
               </Text>
               <Text size="xs" fontWeight="semibold" color="fg.muted" w="68px" textAlign="right" display="inline-flex" alignItems="center" justifyContent="flex-end">
-                Missed
-                <InfoTip label="Missed">Their events in this range that you did not attend.</InfoTip>
+                {t("Missed", "欠席")}
+                <InfoTip label={t("Missed", "欠席")}>{t("Their events in this range that you did not attend.", "この期間に出演したイベントのうち、参加しなかった数です。")}</InfoTip>
               </Text>
               <Text size="xs" fontWeight="semibold" color="fg.muted" w="68px" textAlign="right" display="inline-flex" alignItems="center" justifyContent="flex-end">
-                Total
-                <InfoTip label="Total">All of this artist's events on Eventernote in this range, up to today.</InfoTip>
+                {t("Total", "合計")}
+                <InfoTip label={t("Total", "合計")}>{t("All of this artist's events on Eventernote in this range, up to today.", "今日までにEventernoteへ登録された、この期間の出演イベント数です。")}</InfoTip>
               </Text>
               <Text size="xs" fontWeight="semibold" color="fg.muted" w="68px" textAlign="right" display="inline-flex" alignItems="center" justifyContent="flex-end">
-                Rate
-                <InfoTip label="Rate">Went ÷ Total.</InfoTip>
+                {t("Rate", "参加率")}
+                <InfoTip label={t("Rate", "参加率")}>{t("Went ÷ Total.", "参加数 ÷ 合計数です。")}</InfoTip>
               </Text>
             </HStack>
           </HStack>
@@ -123,11 +125,11 @@ export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendance
                   </Text>
                 </HStack>
                 <HStack gap="4">
-                  <Text size="xs" color="fg.muted">
-                    <Text as="span" fontWeight="bold" color="colorPalette.text">{artist.attended}</Text> went
+                    <Text size="xs" color="fg.muted">
+                    <Text as="span" fontWeight="bold" color="colorPalette.text">{artist.attended}</Text> {t("went", "回参加")}
                   </Text>
-                  <Text size="xs" color="fg.muted">
-                    <Text as="span" fontWeight="bold">{artist.missed}</Text> missed
+                    <Text size="xs" color="fg.muted">
+                    <Text as="span" fontWeight="bold">{artist.missed}</Text> {t("missed", "回欠席")}
                   </Text>
                   <Text size="xs" color="fg.subtle">
                     / {artist.total}
@@ -165,7 +167,7 @@ export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendance
             display={{ base: "none", md: "flex" }}
           >
             <Text size="sm" fontWeight="bold" color="fg.default" flex="1">
-              Total
+              {t("Total", "合計")}
             </Text>
             <HStack gap="6" justifyContent="flex-end">
               <Text size="sm" fontWeight="bold" color="colorPalette.text" w="68px" textAlign="right">
@@ -193,13 +195,13 @@ export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendance
             mt="1"
             display={{ base: "flex", md: "none" }}
           >
-            <Text size="sm" fontWeight="bold" color="fg.default">Total</Text>
+            <Text size="sm" fontWeight="bold" color="fg.default">{t("Total", "合計")}</Text>
             <HStack gap="4">
               <Text size="xs" color="fg.muted">
-                <Text as="span" fontWeight="bold" color="colorPalette.text">{totalAttended}</Text> went
+                <Text as="span" fontWeight="bold" color="colorPalette.text">{totalAttended}</Text> {t("went", "回参加")}
               </Text>
               <Text size="xs" color="fg.muted">
-                <Text as="span" fontWeight="bold">{totalMissed}</Text> missed
+                <Text as="span" fontWeight="bold">{totalMissed}</Text> {t("missed", "回欠席")}
               </Text>
               <Text size="xs" color="fg.subtle">/ {totalEvents}</Text>
             </HStack>

@@ -117,14 +117,14 @@
     },
     {
       "id": "multi",
-      "beats": 28,
+      "beats": 16,
       "marks": {
-        "land": 4.5,
+        "land": 1.8,
         "items": [
-          0.8,
-          4.2
+          0.3,
+          1.4
         ],
-        "settled": 6
+        "settled": 2.6
       },
       "landSound": "sweep"
     },
@@ -258,6 +258,17 @@
           1,
           4.2
         ],
+        "land": 4.5,
+        "settled": 6
+      },
+      "landSound": "land"
+    },
+    {
+      "id": "favoriteSplit",
+      "optional": true,
+      "beats": 24,
+      "marks": {
+        "items": [1, 4.2],
         "land": 4.5,
         "settled": 6
       },

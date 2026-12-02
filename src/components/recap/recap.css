@@ -99,6 +99,6 @@
   }
 }
 
-.recap-shell[data-viewing="true"] { height: 100dvh; min-height: 0; overflow: hidden; padding: 0; gap: 0; }
+.recap-shell[data-viewing="true"] { position: fixed; inset: 0; width: 100%; z-index: 50; height: 100dvh; min-height: 0; overflow: hidden; padding: 0; gap: 0; }
 .recap-shell[data-viewing="true"] > :not(.recap-player) { display: none; }
 .recap-shell[data-viewing="true"] .recap-player { height: 100dvh; max-height: none; border-radius: 0; }

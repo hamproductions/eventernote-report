@@ -6,7 +6,7 @@ import * as Card from "~/components/ui/styled/card";
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
 import type { EnhancedEvent } from "~/shared/types/event";
-import { formatDisplayMonth } from "~/shared/utils/dateUtils";
+import { useLocale } from "~/contexts/LocaleContext";
 
 interface RecentEventsListProps {
   events: EnhancedEvent[];
@@ -18,7 +18,7 @@ type Filter = { kind: "venue" | "artist" | "month"; value: string };
 type SortOrder = "newest" | "oldest" | "popular" | "quiet";
 
 const PAGE_SIZE = 30;
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+type Translator = (english: string, japanese: string) => string;
 
 const controlStyles = {
   h: { base: "11", md: "10" },
@@ -39,16 +39,17 @@ function matches(event: EnhancedEvent, filter: Filter) {
   return event.date.slice(0, 7) === filter.value;
 }
 
-function shortMonth(month: string) {
-  return `${new Date(`${month}-01T00:00:00`).toLocaleDateString("en-US", { month: "short" })} ${month.slice(0, 4)}`;
+function shortMonth(month: string, localeTag: string) {
+  return new Date(`${month}-01T00:00:00`).toLocaleDateString(localeTag, { month: "short", year: "numeric" });
 }
 
-function filterLabel(filter: Filter) {
-  if (filter.kind === "month") return formatDisplayMonth(filter.value);
+function filterLabel(filter: Filter, localeTag: string) {
+  if (filter.kind === "month") return new Date(`${filter.value}-01T00:00:00`).toLocaleDateString(localeTag, { month: "long", year: "numeric" });
   return filter.value;
 }
 
 export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentEventsListProps) {
+  const { t, localeTag } = useLocale();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filter[]>([]);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
@@ -152,8 +153,8 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
               </Box>
               <input
                 type="search"
-                aria-label="Search events, venues and artists"
-                placeholder="Search events, venues, artists"
+                aria-label={t("Search events, venues and artists", "イベント・会場・アーティストを検索")}
+                placeholder={t("Search events, venues, artists", "イベント・会場・アーティストを検索")}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -169,7 +170,7 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
               aria-controls="event-filters"
               onClick={() => setFiltersOpen(!filtersOpen)}
             >
-              <SlidersHorizontal /> {activeFilterCount ? `Filters (${activeFilterCount})` : "Filters"}
+              <SlidersHorizontal /> {activeFilterCount ? t(`Filters (${activeFilterCount})`, `絞り込み（${activeFilterCount}）`) : t("Filters", "絞り込み")}
             </Button>
             <Grid
               id="event-filters"
@@ -179,30 +180,30 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
               display={{ base: filtersOpen ? "grid" : "none", sm: "grid" }}
             >
             <select
-              aria-label="Filter by venue"
+              aria-label={t("Filter by venue", "会場で絞り込む")}
               value={activeVenue}
               onChange={(e) => (e.target.value ? addFilter({ kind: "venue", value: e.target.value }) : removeFilter("venue"))}
               className={controlClass}
             >
-              <option value="">All venues</option>
+              <option value="">{t("All venues", "すべての会場")}</option>
               {venues.map(([venue, count]) => (
                 <option key={venue} value={venue}>{venue} ({count})</option>
               ))}
             </select>
             <select
-              aria-label="Sort order"
+              aria-label={t("Sort order", "並び順")}
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as SortOrder)}
               className={controlClass}
             >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              {hasAttendees && <option value="popular">Most registered</option>}
-              {hasAttendees && <option value="quiet">Fewest registered</option>}
+              <option value="newest">{t("Newest first", "新しい順")}</option>
+              <option value="oldest">{t("Oldest first", "古い順")}</option>
+              {hasAttendees && <option value="popular">{t("Most registered", "登録者が多い順")}</option>}
+              {hasAttendees && <option value="quiet">{t("Fewest registered", "登録者が少ない順")}</option>}
             </select>
             {hasAttendees && (
               <select
-                aria-label="Limit to the most registered events"
+                aria-label={t("Limit to the most registered events", "登録者数で上位イベントを表示")}
                 value={topCut}
                 onChange={(e) => {
                   setTopCut(Number(e.target.value));
@@ -210,9 +211,9 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
                 }}
                 className={controlClass}
               >
-                <option value={0}>All events</option>
+                <option value={0}>{t("All events", "すべてのイベント")}</option>
                 {[10, 25, 50, 100].map((value) => (
-                  <option key={value} value={value}>Top {value} by registrations</option>
+                  <option key={value} value={value}>{t(`Top ${value} by registrations`, `参加登録数 上位${value}件`)}</option>
                 ))}
               </select>
             )}
@@ -221,7 +222,7 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
 
           {(months.length > 1 || activeMonth) && (
             <Box overflowX="auto" mx="-1" px="1" pr="8" scrollbarWidth="none" maskImage="linear-gradient(to right, black calc(100% - 32px), transparent)">
-              <HStack role="group" aria-label="Jump to a month" gap="1.5" w="max-content" pb="1">
+              <HStack role="group" aria-label={t("Jump to a month", "月を選択")} gap="1.5" w="max-content" pb="1">
                 {months.map(([month, count]) => {
                   const active = activeMonth === month;
                   return (
@@ -245,7 +246,7 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
                       cursor="pointer"
                       _hover={{ borderColor: active ? "colorPalette.default" : "fg.subtle" }}
                     >
-                      <Text as="span" size="xs" fontWeight="semibold" whiteSpace="nowrap">{shortMonth(month)}</Text>
+                      <Text as="span" size="xs" fontWeight="semibold" whiteSpace="nowrap">{shortMonth(month, localeTag)}</Text>
                       <Text as="span" size="xs" color={active ? "colorPalette.fg" : "fg.muted"}>{count}</Text>
                     </styled.button>
                   );
@@ -257,14 +258,14 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
           <HStack justifyContent="space-between" flexWrap="wrap" gap="2">
             <HStack gap="2" flexWrap="wrap">
               <Text size="sm" color="fg.muted" aria-live="polite">
-                {filtered.length === events.length ? `${events.length} events` : `${filtered.length} of ${events.length} events`}
+                {filtered.length === events.length ? t(`${events.length} events`, `イベント ${events.length}件`) : t(`${filtered.length} of ${events.length} events`, `${events.length}件中 ${filtered.length}件`)}
               </Text>
               {filters.map((filter) => (
                 <styled.button
                   key={filter.kind}
                   type="button"
                   onClick={() => removeFilter(filter.kind)}
-                  aria-label={`Remove ${filter.kind} filter ${filterLabel(filter)}`}
+                  aria-label={t(`Remove ${filter.kind} filter ${filterLabel(filter, localeTag)}`, `${filter.kind === "venue" ? "会場" : filter.kind === "artist" ? "アーティスト" : "月"}「${filterLabel(filter, localeTag)}」の絞り込みを解除`)}
                   display="inline-flex"
                   alignItems="center"
                   gap="1"
@@ -279,8 +280,8 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
                   cursor="pointer"
                   _hover={{ borderColor: "fg.subtle" }}
                 >
-                  <Text as="span" color="fg.muted" textTransform="capitalize">{filter.kind}:</Text>
-                  <Text as="span" truncate>{filterLabel(filter)}</Text>
+                  <Text as="span" color="fg.muted" textTransform="capitalize">{t(filter.kind, filter.kind === "venue" ? "会場" : filter.kind === "artist" ? "アーティスト" : "月")}:</Text>
+                  <Text as="span" truncate>{filterLabel(filter, localeTag)}</Text>
                   <X size={12} />
                 </styled.button>
               ))}
@@ -288,7 +289,7 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
                 <styled.button
                   type="button"
                   onClick={() => setTopCut(0)}
-                  aria-label={`Remove top ${topCut} limit`}
+                  aria-label={t(`Remove top ${topCut} limit`, `上位${topCut}件の指定を解除`)}
                   display="inline-flex"
                   alignItems="center"
                   gap="1"
@@ -302,30 +303,30 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
                   cursor="pointer"
                   _hover={{ borderColor: "fg.subtle" }}
                 >
-                  <Text as="span" color="fg.muted">Top:</Text>
-                  <Text as="span">{topCut} by registrations</Text>
+                  <Text as="span" color="fg.muted">{t("Top:", "上位：")}</Text>
+                  <Text as="span">{t(`${topCut} by registrations`, `参加登録数 ${topCut}件`)}</Text>
                   <X size={12} />
                 </styled.button>
               )}
               {(filters.length > 0 || needle || topCut > 0) && (
-                <Button size="xs" variant="ghost" onClick={() => { setFilters([]); setQuery(""); setTopCut(0); }}>Clear all</Button>
+                <Button size="xs" variant="ghost" onClick={() => { setFilters([]); setQuery(""); setTopCut(0); }}>{t("Clear all", "すべて解除")}</Button>
               )}
             </HStack>
             <HStack gap="2">
               <Button size="sm" variant="outline" onClick={copyList} disabled={!filtered.length}>
-                {copied === "done" ? <Check /> : <Copy />} {copied === "done" ? `Copied ${filtered.length}` : copied === "failed" ? "Copy blocked by browser" : "Copy list"}
+                {copied === "done" ? <Check /> : <Copy />} {copied === "done" ? t(`Copied ${filtered.length}`, `${filtered.length}件をコピーしました`) : copied === "failed" ? t("Copy blocked by browser", "ブラウザがコピーをブロックしました") : t("Copy list", "一覧をコピー")}
               </Button>
               <Button size="sm" variant="outline" onClick={onExportPNG} disabled={!filtered.length}>
-                <Download /> Save image
+                <Download /> {t("Save image", "画像を保存")}
               </Button>
             </HStack>
           </HStack>
 
           {!filtered.length && (
             <VStack gap="2" py="10" alignItems="center" textAlign="center">
-              <Text fontWeight="medium">No events match</Text>
-              <Text size="sm" color="fg.muted">Try another search, or remove a filter.</Text>
-              <Button size="sm" variant="outline" onClick={() => { setFilters([]); setQuery(""); }}>Clear search and filters</Button>
+              <Text fontWeight="medium">{t("No events match", "一致するイベントはありません")}</Text>
+              <Text size="sm" color="fg.muted">{t("Try another search, or remove a filter.", "別の語句で検索するか、絞り込みを解除してください。")}</Text>
+              <Button size="sm" variant="outline" onClick={() => { setFilters([]); setQuery(""); }}>{t("Clear search and filters", "検索と絞り込みを解除")}</Button>
             </VStack>
           )}
 
@@ -335,19 +336,19 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
                 {shown.map((event, index) => (
                   <HStack as="li" key={event.href} gap="2" alignItems="flex-start">
                     <Text size="sm" color="fg.muted" w="8" pt="3" textAlign="right" fontVariantNumeric="tabular-nums" flexShrink="0">{index + 1}</Text>
-                    <Box flex="1" minW="0"><EventRow event={event} needle={needle} onFilter={addFilter} showYear /></Box>
+                    <Box flex="1" minW="0"><EventRow event={event} needle={needle} onFilter={addFilter} showYear localeTag={localeTag} t={t} /></Box>
                   </HStack>
                 ))}
               </VStack>
             )}
             {!byPopularity && groups.map(([month, monthEvents]) => (
-              <VStack key={month} as="section" gap="1" alignItems="stretch" aria-label={formatDisplayMonth(month)}>
+              <VStack key={month} as="section" gap="1" alignItems="stretch" aria-label={shortMonth(month, localeTag)}>
                 <HStack justifyContent="space-between" borderBottomWidth="1px" borderColor="border.subtle" pb="2" mb="1">
-                  <Text as="h3" size="sm" fontWeight="semibold">{formatDisplayMonth(month)}</Text>
-                  <Text size="xs" color="fg.muted">{filteredMonthCounts.get(month)} events</Text>
+                  <Text as="h3" size="sm" fontWeight="semibold">{shortMonth(month, localeTag)}</Text>
+                  <Text size="xs" color="fg.muted">{t(`${filteredMonthCounts.get(month)} events`, `イベント ${filteredMonthCounts.get(month)}件`)}</Text>
                 </HStack>
                 {monthEvents.map((event) => (
-                  <EventRow key={event.href} event={event} needle={needle} onFilter={addFilter} />
+                  <EventRow key={event.href} event={event} needle={needle} onFilter={addFilter} localeTag={localeTag} t={t} />
                 ))}
               </VStack>
             ))}
@@ -355,7 +356,7 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
 
           {filtered.length > shown.length && (
             <Button variant="outline" alignSelf="center" onClick={() => setLimit(limit + PAGE_SIZE)}>
-              Show {Math.min(PAGE_SIZE, filtered.length - shown.length)} more ({filtered.length - shown.length} left)
+              {t(`Show ${Math.min(PAGE_SIZE, filtered.length - shown.length)} more (${filtered.length - shown.length} left)`, `さらに${Math.min(PAGE_SIZE, filtered.length - shown.length)}件表示（残り${filtered.length - shown.length}件）`)}
             </Button>
           )}
         </VStack>
@@ -364,14 +365,15 @@ export function RecentEventsList({ events, onExportPNG, eventsListRef }: RecentE
   );
 }
 
-function EventRow({ event, needle, onFilter, showYear = false }: { event: EnhancedEvent; needle: string; onFilter: (filter: Filter) => void; showYear?: boolean }) {
+function EventRow({ event, needle, onFilter, showYear = false, localeTag, t }: { event: EnhancedEvent; needle: string; onFilter: (filter: Filter) => void; showYear?: boolean; localeTag: string; t: Translator }) {
   const date = new Date(`${event.date.slice(0, 10)}T00:00:00`);
+  const dateLabel = showYear ? date.toLocaleDateString(localeTag, { month: "short" }) : date.toLocaleDateString(localeTag, { weekday: "short" });
 
   return (
     <Grid as="article" gridTemplateColumns="44px 1fr" gap="3" py="2.5" px="2" mx="-2" borderRadius="md" _hover={{ bg: "bg.subtle" }}>
       <VStack gap="0" alignItems="center" pt="0.5">
         <Text size="lg" fontWeight="bold" lineHeight="1" fontVariantNumeric="tabular-nums">{date.getDate()}</Text>
-        <Text size="xs" color="fg.muted">{showYear ? date.toLocaleDateString("en-US", { month: "short" }) : WEEKDAYS[date.getDay()]}</Text>
+        <Text size="xs" color="fg.muted">{dateLabel}</Text>
         {showYear && <Text size="xs" color="fg.muted">{date.getFullYear()}</Text>}
       </VStack>
       <VStack gap="1.5" alignItems="flex-start" minW="0">
@@ -393,7 +395,7 @@ function EventRow({ event, needle, onFilter, showYear = false }: { event: Enhanc
         <styled.button
           type="button"
           onClick={() => onFilter({ kind: "venue", value: event.place })}
-          title="Show only events at this venue"
+          title={t("Show only events at this venue", "この会場のイベントだけ表示")}
           minH={{ base: "11", md: "auto" }}
           minW={{ base: "11", md: "auto" }}
           my={{ base: "-2", md: "0" }}
@@ -407,11 +409,11 @@ function EventRow({ event, needle, onFilter, showYear = false }: { event: Enhanc
         </styled.button>
         {event.attendees !== undefined && (
           <Text size="xs" color="fg.muted" fontVariantNumeric="tabular-nums">
-            {event.attendees} {event.attendees === 1 ? "person" : "people"} registered on Eventernote
+            {t(`${event.attendees} ${event.attendees === 1 ? "person" : "people"} registered on Eventernote`, `Eventernote参加登録 ${event.attendees}人`)}
           </Text>
         )}
         {event.artists && event.artists.length > 0 && (
-          <ArtistChips artists={event.artists} needle={needle} onFilter={onFilter} />
+          <ArtistChips artists={event.artists} needle={needle} onFilter={onFilter} t={t} />
         )}
       </VStack>
     </Grid>
@@ -420,7 +422,7 @@ function EventRow({ event, needle, onFilter, showYear = false }: { event: Enhanc
 
 const VISIBLE_ARTISTS = 8;
 
-function ArtistChips({ artists, needle, onFilter }: { artists: string[]; needle: string; onFilter: (filter: Filter) => void }) {
+function ArtistChips({ artists, needle, onFilter, t }: { artists: string[]; needle: string; onFilter: (filter: Filter) => void; t: Translator }) {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? artists : artists.slice(0, VISIBLE_ARTISTS);
   const hidden = artists.length - shown.length;
@@ -434,7 +436,7 @@ function ArtistChips({ artists, needle, onFilter }: { artists: string[]; needle:
             key={artist}
             type="button"
             onClick={() => onFilter({ kind: "artist", value: artist })}
-            title="Show only events with this artist"
+            title={t("Show only events with this artist", "このアーティストのイベントだけ表示")}
             display="inline-flex"
             alignItems="center"
             minH={{ base: "11", md: "auto" }}
@@ -475,7 +477,7 @@ function ArtistChips({ artists, needle, onFilter }: { artists: string[]; needle:
           _hover={{ bg: "bg.subtle" }}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "Show less" : `+${hidden} more`}
+          {expanded ? t("Show less", "閉じる") : t(`+${hidden} more`, `ほか${hidden}組`)}
         </styled.button>
       )}
     </HStack>

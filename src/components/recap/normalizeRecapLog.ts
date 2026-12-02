@@ -21,6 +21,7 @@ export interface RecapViewerLog {
   handle: string;
   year: number;
   events: RecapViewerEvent[];
+  allEvents?: RecapViewerEvent[];
   favorites: string[];
   favoritesOnly: boolean;
   previousEvents?: RecapViewerEvent[];
@@ -95,6 +96,7 @@ export function normalizeRecapLog(
       handle: userId.trim(),
       year,
       events: normalized,
+      allEvents: options.favoritesOnly ? normalizeRecapLog(userId, events, year, todayJstIso, { favorites: [...favoriteSet], excludedIds: options.excludedIds }).log.events : undefined,
       favorites: [...favoriteSet],
       favoritesOnly: options.favoritesOnly ?? false,
       previousEvents: options.previousEvents && normalizeRecapLog(userId, options.previousEvents, year - 1, `${year - 1}${cutoffDate.slice(4)}`, { favorites: [...favoriteSet], favoritesOnly: options.favoritesOnly }).log.events,

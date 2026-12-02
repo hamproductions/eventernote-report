@@ -8,6 +8,7 @@ export interface RecapAttendanceRow {
   attended: number;
   total: number;
   rate: number;
+  catalog: { id: string; date: string }[];
 }
 
 export interface RecapAttendanceState {
@@ -119,7 +120,8 @@ export function useRecapArtistAttendance(
                 href,
                 attended,
                 total: denom,
-                rate: Math.round((attended / denom) * 1000) / 10
+                rate: Math.round((attended / denom) * 1000) / 10,
+                catalog: [...new Map(eligible.map(event => [eventIdFromHref(event.href), { id: eventIdFromHref(event.href), date: event.date }])).values()]
               });
             }
           }

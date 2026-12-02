@@ -2,6 +2,8 @@ import { Grid, VStack, HStack, Box } from "styled-system/jsx";
 import { css } from "styled-system/css";
 import * as Card from "~/components/ui/styled/card";
 import { Text } from "~/components/ui/text";
+import { useLocale } from "~/contexts/LocaleContext";
+import { formatDashboardNumber } from "./formatting";
 
 interface Achievement {
   id: string;
@@ -25,131 +27,134 @@ interface AchievementsProps {
   totalArtistAppearances: number;
 }
 
-function computeAchievements(props: AchievementsProps): Achievement[] {
+function computeAchievements(props: AchievementsProps, t: (english: string, japanese: string) => string, localeTag: 'en-US' | 'ja-JP'): Achievement[] {
   const {
     totalEvents, uniqueVenues, uniqueArtists, longestDailyStreak,
     maxEventsPerDay, weekendPercentage, avgEventsPerMonth,
     daysActivePercentage, favoriteAttendancePct, totalArtistAppearances
   } = props;
+  const n = (value: number) => formatDashboardNumber(value, localeTag);
+  const pct = (value: number) => `${formatDashboardNumber(value, localeTag, { maximumFractionDigits: 1 })}%`;
 
   return [
     {
       id: "first-event",
       emoji: "🎫",
-      name: "First Steps",
-      desc: "Attend your first event",
+      name: t("First Steps", "初参加"),
+      desc: t("Attend your first event", "イベントに1回参加する"),
       unlocked: totalEvents >= 1,
-      progress: totalEvents >= 1 ? undefined : "0/1",
+      progress: totalEvents >= 1 ? undefined : `${n(0)}/1`,
     },
     {
       id: "ten-events",
       emoji: "🎪",
-      name: "Getting Started",
-      desc: "Attend 10 events",
+      name: t("Getting Started", "10イベント達成"),
+      desc: t("Attend 10 events", "イベントに10回参加する"),
       unlocked: totalEvents >= 10,
-      progress: totalEvents < 10 ? `${totalEvents}/10` : undefined,
+      progress: totalEvents < 10 ? `${n(totalEvents)}/10` : undefined,
     },
     {
       id: "fifty-events",
       emoji: "🎭",
-      name: "Regular",
-      desc: "Attend 50 events",
+      name: t("Regular", "50イベント達成"),
+      desc: t("Attend 50 events", "イベントに50回参加する"),
       unlocked: totalEvents >= 50,
-      progress: totalEvents < 50 ? `${totalEvents}/50` : undefined,
+      progress: totalEvents < 50 ? `${n(totalEvents)}/50` : undefined,
     },
     {
       id: "century",
       emoji: "💎",
-      name: "Century Club",
-      desc: "Attend 100 events",
+      name: t("Century Club", "100イベント達成"),
+      desc: t("Attend 100 events", "イベントに100回参加する"),
       unlocked: totalEvents >= 100,
-      progress: totalEvents < 100 ? `${totalEvents}/100` : undefined,
+      progress: totalEvents < 100 ? `${n(totalEvents)}/100` : undefined,
     },
     {
       id: "explorer",
       emoji: "🗺️",
-      name: "Explorer",
-      desc: "Visit 10+ unique venues",
+      name: t("Explorer", "会場めぐり"),
+      desc: t("Visit 10+ unique venues", "10か所以上の会場を訪れる"),
       unlocked: uniqueVenues >= 10,
-      progress: uniqueVenues < 10 ? `${uniqueVenues}/10` : undefined,
+      progress: uniqueVenues < 10 ? `${n(uniqueVenues)}/10` : undefined,
     },
     {
       id: "globe-trotter",
       emoji: "🌍",
-      name: "Globe Trotter",
-      desc: "Visit 50+ unique venues",
+      name: t("Globe Trotter", "会場を開拓"),
+      desc: t("Visit 50+ unique venues", "50か所以上の会場を訪れる"),
       unlocked: uniqueVenues >= 50,
-      progress: uniqueVenues < 50 ? `${uniqueVenues}/50` : undefined,
+      progress: uniqueVenues < 50 ? `${n(uniqueVenues)}/50` : undefined,
     },
     {
       id: "streak-3",
       emoji: "🔥",
-      name: "On Fire",
-      desc: "3-day event streak",
+      name: t("On Fire", "3日連続参加"),
+      desc: t("3-day event streak", "3日連続でイベントに参加する"),
       unlocked: longestDailyStreak >= 3,
-      progress: longestDailyStreak < 3 ? `${longestDailyStreak}/3 days` : undefined,
+      progress: longestDailyStreak < 3 ? `${n(longestDailyStreak)}/3 ${t("days", "日")}` : undefined,
     },
     {
       id: "streak-7",
       emoji: "⚡",
-      name: "Streak Master",
-      desc: "7-day event streak",
+      name: t("Streak Master", "7日連続参加"),
+      desc: t("7-day event streak", "7日連続でイベントに参加する"),
       unlocked: longestDailyStreak >= 7,
-      progress: longestDailyStreak < 7 ? `${longestDailyStreak}/7 days` : undefined,
+      progress: longestDailyStreak < 7 ? `${n(longestDailyStreak)}/7 ${t("days", "日")}` : undefined,
     },
     {
       id: "multi-3",
       emoji: "🎯",
-      name: "Multi-Tasker",
-      desc: "3+ events in a single day",
+      name: t("Multi-Tasker", "1日3イベント"),
+      desc: t("3+ events in a single day", "1日に3件以上のイベントに参加する"),
       unlocked: maxEventsPerDay >= 3,
-      progress: maxEventsPerDay < 3 ? `Best: ${maxEventsPerDay}` : undefined,
+      progress: maxEventsPerDay < 3 ? t(`Best: ${n(maxEventsPerDay)}`, `最多：${n(maxEventsPerDay)}`) : undefined,
     },
     {
       id: "multi-10",
       emoji: "🤯",
-      name: "Event Machine",
-      desc: "10+ events in a single day",
+      name: t("Event Machine", "1日10イベント"),
+      desc: t("10+ events in a single day", "1日に10件以上のイベントに参加する"),
       unlocked: maxEventsPerDay >= 10,
-      progress: maxEventsPerDay < 10 ? `Best: ${maxEventsPerDay}` : undefined,
+      progress: maxEventsPerDay < 10 ? t(`Best: ${n(maxEventsPerDay)}`, `最多：${n(maxEventsPerDay)}`) : undefined,
     },
     {
       id: "weekend-warrior",
       emoji: "🗡️",
-      name: "Weekend Warrior",
-      desc: "80%+ events on weekends",
+      name: t("Weekend Warrior", "週末中心"),
+      desc: t("80%+ events on weekends", "参加イベントの80％以上が週末"),
       unlocked: weekendPercentage >= 80,
-      progress: weekendPercentage < 80 ? `${Math.round(weekendPercentage)}%` : undefined,
+      progress: weekendPercentage < 80 ? pct(Math.round(weekendPercentage)) : undefined,
     },
     {
       id: "loyal-fan",
       emoji: "💯",
-      name: "Loyal Fan",
-      desc: "50%+ attendance for a favorite artist",
+      name: t("Loyal Fan", "お気に入り参加率50％"),
+      desc: t("Attend 50%+ of your favorite artist's events", "お気に入りアーティストのイベントに50％以上参加する"),
       unlocked: (favoriteAttendancePct || 0) >= 50,
-      progress: favoriteAttendancePct !== undefined && favoriteAttendancePct < 50 ? `${favoriteAttendancePct}%` : undefined,
+      progress: favoriteAttendancePct !== undefined && favoriteAttendancePct < 50 ? pct(favoriteAttendancePct) : undefined,
     },
     {
       id: "super-fan",
       emoji: "👑",
-      name: "Super Fan",
-      desc: "80%+ attendance for a favorite artist",
+      name: t("Super Fan", "お気に入り参加率80％"),
+      desc: t("Attend 80%+ of your favorite artist's events", "お気に入りアーティストのイベントに80％以上参加する"),
       unlocked: (favoriteAttendancePct || 0) >= 80,
-      progress: favoriteAttendancePct !== undefined && favoriteAttendancePct < 80 ? `${favoriteAttendancePct}%` : undefined,
+      progress: favoriteAttendancePct !== undefined && favoriteAttendancePct < 80 ? pct(favoriteAttendancePct) : undefined,
     },
     {
       id: "social-butterfly",
       emoji: "🦋",
-      name: "Social Butterfly",
-      desc: "See 100+ unique artists",
+      name: t("Social Butterfly", "出演者100組"),
+      desc: t("See 100+ unique artists", "100組以上のアーティストが出演するイベントに参加する"),
       unlocked: uniqueArtists >= 100,
-      progress: uniqueArtists < 100 ? `${uniqueArtists}/100` : undefined,
+      progress: uniqueArtists < 100 ? `${n(uniqueArtists)}/100` : undefined,
     },
   ];
 }
 
 export function Achievements(props: AchievementsProps) {
-  const achievements = computeAchievements(props);
+  const { t, localeTag } = useLocale();
+  const achievements = computeAchievements(props, t, localeTag);
   const unlocked = achievements.filter(a => a.unlocked);
   const locked = achievements.filter(a => !a.unlocked);
 
@@ -158,15 +163,15 @@ export function Achievements(props: AchievementsProps) {
       <Card.Header>
         <HStack justifyContent="space-between" alignItems="center">
           <Box>
-            <Card.Title>Achievements</Card.Title>
-            <Card.Description>Milestones unlocked in this period</Card.Description>
+            <Card.Title>{t("Achievements", "達成項目")}</Card.Title>
+            <Card.Description>{t("Milestones unlocked in this period", "この期間の達成状況")}</Card.Description>
           </Box>
           <HStack gap="1" alignItems="baseline">
             <Text size="2xl" fontWeight="black" color="colorPalette.text">
-              {unlocked.length}
+              {formatDashboardNumber(unlocked.length, localeTag)}
             </Text>
             <Text size="sm" color="fg.muted">
-              / {achievements.length}
+              / {formatDashboardNumber(achievements.length, localeTag)}
             </Text>
           </HStack>
         </HStack>
@@ -218,7 +223,7 @@ export function Achievements(props: AchievementsProps) {
           {locked.length > 0 && (
             <Box>
               <Text size="xs" fontWeight="semibold" color="fg.muted" mb="2" textTransform="uppercase" letterSpacing="wider">
-                Next Up
+                {t("Next Up", "次の目標")}
               </Text>
               <Grid columns={{ base: 2, md: 3, lg: 5 }} gap="3">
                 {locked.slice(0, 5).map((a) => (

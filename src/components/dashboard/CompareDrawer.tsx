@@ -9,10 +9,10 @@ import { IconButton } from "~/components/ui/icon-button";
 import { Text } from "~/components/ui/text";
 import type { RecentUser } from "~/contexts/ReportContext";
 import type { EnhancedEvent } from "~/shared/types/event";
-import { formatDisplayDate } from "~/shared/utils/dateUtils";
 import { fetchJson } from "~/shared/utils/fetchJson";
 import { parseUserInput } from "~/shared/utils/parseUserInput";
 import { LoadingStatus } from "./LoadingStatus";
+import { useLocale } from "~/contexts/LocaleContext";
 
 interface CompareDrawerProps {
   open: boolean;
@@ -62,12 +62,13 @@ function summarize(events: EnhancedEvent[]): Summary {
 }
 
 export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, range, rangeLabel, recentUsers, onOpenUser }: CompareDrawerProps) {
+  const { t, localeTag } = useLocale();
   const [otherId, setOtherId] = useState<string | null>(null);
   const [input, setInput] = useState("");
 
   const connections = useQuery<{ data: { following: { userId: string }[]; followers: { userId: string }[] } }>({
     queryKey: ["connections-raw", userId],
-    queryFn: () => fetchJson(`/api/user-profile/${encodeURIComponent(userId)}/connections`, "Could not load people"),
+    queryFn: () => fetchJson(`/api/user-profile/${encodeURIComponent(userId)}/connections`, t("Could not load people", "ユーザー一覧を読み込めませんでした")),
     enabled: open,
     staleTime: 1000 * 60 * 60
   });
@@ -79,21 +80,21 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
 
   const other = useQuery<{ data: { events: EnhancedEvent[] } }>({
     queryKey: ["events", otherId, range],
-    queryFn: () => fetchJson(`/api/events/user/${encodeURIComponent(otherId!)}?${params}`, "Could not load events"),
+    queryFn: () => fetchJson(`/api/events/user/${encodeURIComponent(otherId!)}?${params}`, t("Could not load events", "イベントを読み込めませんでした")),
     enabled: open && !!otherId,
     staleTime: 1000 * 60 * 30
   });
 
   const progress = useQuery<{ stage: string; loaded: number; total: number }>({
     queryKey: ["attendance-progress", otherId, range],
-    queryFn: () => fetchJson(`/api/events/user/${encodeURIComponent(otherId!)}/progress?${params}`, "Could not load progress"),
+    queryFn: () => fetchJson(`/api/events/user/${encodeURIComponent(otherId!)}/progress?${params}`, t("Could not load progress", "読み込み状況を取得できませんでした")),
     enabled: open && !!otherId && other.isFetching,
     refetchInterval: other.isFetching ? 1500 : false
   });
 
   const otherProfile = useQuery<{ data: { displayName: string; username: string } }>({
     queryKey: ["compare-name", otherId],
-    queryFn: () => fetchJson(`/api/user-profile/${encodeURIComponent(otherId!)}`, "Could not load profile"),
+    queryFn: () => fetchJson(`/api/user-profile/${encodeURIComponent(otherId!)}`, t("Could not load profile", "プロフィールを読み込めませんでした")),
     enabled: open && !!otherId && other.isSuccess,
     staleTime: 1000 * 60 * 60
   });
@@ -146,11 +147,11 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
           <Drawer.Header>
             <HStack justifyContent="space-between" alignItems="flex-start">
               <Box>
-                <Drawer.Title>Compare</Drawer.Title>
-                <Drawer.Description>{userLabel} against someone else, for {rangeLabel}.</Drawer.Description>
+                <Drawer.Title>{t("Compare", "比較")}</Drawer.Title>
+                <Drawer.Description>{t(`${userLabel} against someone else, for ${rangeLabel}.`, `${userLabel}さんと別のユーザーを${rangeLabel}で比較します。`)}</Drawer.Description>
               </Box>
               <Drawer.CloseTrigger asChild position="static">
-                <IconButton aria-label="Close compare" variant="ghost" size="sm">
+                <IconButton aria-label={t("Close compare", "比較画面を閉じる")} variant="ghost" size="sm">
                   <X />
                 </IconButton>
               </Drawer.CloseTrigger>
@@ -172,8 +173,8 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
                   <HStack gap="2">
                     <input
                       list="compare-following"
-                      aria-label="User to compare with"
-                      placeholder={following.length ? "User ID, profile URL, or pick from who you follow" : "User ID or profile URL"}
+                      aria-label={t("User to compare with", "比較するユーザー")}
+                      placeholder={following.length ? t("User ID, profile URL, or pick from who you follow", "ユーザーID・プロフィールURL、またはフォロー中の人を選択") : t("User ID or profile URL", "ユーザーIDまたはプロフィールURL")}
                       value={input}
                       autoCapitalize="none"
                       spellCheck={false}
@@ -183,16 +184,16 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
                     <datalist id="compare-following">
                       {following.map((id) => <option key={id} value={id} />)}
                     </datalist>
-                    <Button type="submit" disabled={!input.trim()}>Compare</Button>
+                      <Button type="submit" disabled={!input.trim()}>{t("Compare", "比較")}</Button>
                   </HStack>
                 </form>
-                {!otherId && <Text size="sm" color="fg.muted">Pick a recent user or type an ID. Both users are measured over the same date range as the dashboard.</Text>}
+                {!otherId && <Text size="sm" color="fg.muted">{t("Pick a recent user or type an ID. Both users are measured over the same date range as the dashboard.", "最近使ったユーザーを選ぶか、IDを入力してください。ダッシュボードと同じ期間で比較します。")}</Text>}
               </VStack>
 
               {other.isFetching && (
                 <LoadingStatus
-                  label={`Loading ${otherId}'s events`}
-                  detail={progress.data?.stage === "details" ? `${progress.data.loaded} of ${progress.data.total} events checked` : "Finding events in this date range"}
+                  label={t(`Loading ${otherId}'s events`, `${otherId}のイベントを読み込み中`)}
+                  detail={progress.data?.stage === "details" ? t(`${progress.data.loaded} of ${progress.data.total} events checked`, `${progress.data.total}件中${progress.data.loaded}件を確認`) : t("Finding events in this date range", "この期間のイベントを検索中")}
                   loaded={progress.data?.stage === "details" ? progress.data.loaded : undefined}
                   total={progress.data?.stage === "details" ? progress.data.total : undefined}
                 />
@@ -200,9 +201,9 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
               {other.isError && !other.isFetching && (
                 <HStack gap="3" flexWrap="wrap" role="alert">
                   <Text color="fg.error">
-                    {other.error.message.includes("HTTP 404") ? `No Eventernote user called "${otherId}".` : `Couldn't load ${otherId}: ${other.error.message}.`}
+                    {other.error.message.includes("HTTP 404") ? t(`No Eventernote user called "${otherId}".`, `Eventernoteに「${otherId}」というユーザーはいません。`) : t(`Couldn't load ${otherId}.`, `${otherId}のデータを読み込めませんでした。`)}
                   </Text>
-                  <Button size="sm" variant="outline" onClick={() => other.refetch()}>Try again</Button>
+                  <Button size="sm" variant="outline" onClick={() => other.refetch()}>{t("Try again", "再試行")}</Button>
                 </HStack>
               )}
 
@@ -211,25 +212,25 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
                   <Box as="table" w="full" fontSize="sm" className={css({ borderCollapse: "collapse", "& th, & td": { py: "2", px: "2", borderBottomWidth: "1px", borderColor: "border.subtle", textAlign: "left", verticalAlign: "top" }, "& td:not(:first-child), & th:not(:first-child)": { w: "38%" } })}>
                     <thead>
                       <tr>
-                        <th><Text as="span" size="xs" color="fg.muted">In this range</Text></th>
+                        <th><Text as="span" size="xs" color="fg.muted">{t("In this range", "この期間")}</Text></th>
                         <th><Text as="span" fontWeight="semibold">{userLabel}</Text></th>
                         <th>
                           <HStack gap="2" justifyContent="space-between">
                             <Text as="span" fontWeight="semibold" truncate>{otherLabel}</Text>
-                            <Button size="xs" variant="ghost" onClick={() => onOpenUser(otherId!)}>Open report</Button>
+                            <Button size="xs" variant="ghost" onClick={() => onOpenUser(otherId!)}>{t("Open report", "レポートを開く")}</Button>
                           </HStack>
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       {([
-                        ["Events", result.me.events, result.them.events],
-                        ["Days out", result.me.days, result.them.days],
-                        ["Venues", result.me.venues, result.them.venues],
-                        ["Artists", result.me.artists, result.them.artists],
-                        ["On weekends", `${result.me.weekendShare}%`, `${result.them.weekendShare}%`],
-                        ["Most seen artist", result.me.topArtist ? `${result.me.topArtist[0]} (${result.me.topArtist[1]})` : "None", result.them.topArtist ? `${result.them.topArtist[0]} (${result.them.topArtist[1]})` : "None"],
-                        ["Home venue", result.me.homeVenue ? `${result.me.homeVenue[0]} (${result.me.homeVenue[1]})` : "None", result.them.homeVenue ? `${result.them.homeVenue[0]} (${result.them.homeVenue[1]})` : "None"]
+                        [t("Events", "イベント数"), result.me.events, result.them.events],
+                        [t("Days out", "参加日数"), result.me.days, result.them.days],
+                        [t("Venues", "会場数"), result.me.venues, result.them.venues],
+                        [t("Artists", "アーティスト数"), result.me.artists, result.them.artists],
+                        [t("On weekends", "週末の割合"), `${result.me.weekendShare}%`, `${result.them.weekendShare}%`],
+                        [t("Most seen artist", "最多出演アーティスト"), result.me.topArtist ? `${result.me.topArtist[0]} (${result.me.topArtist[1]})` : t("None", "なし"), result.them.topArtist ? `${result.them.topArtist[0]} (${result.them.topArtist[1]})` : t("None", "なし")],
+                        [t("Home venue", "最多訪問会場"), result.me.homeVenue ? `${result.me.homeVenue[0]} (${result.me.homeVenue[1]})` : t("None", "なし"), result.them.homeVenue ? `${result.them.homeVenue[0]} (${result.them.homeVenue[1]})` : t("None", "なし")]
                       ] as const).map(([label, mine, theirs]) => {
                         const numeric = typeof mine === "number" && typeof theirs === "number";
                         return (
@@ -245,13 +246,13 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
 
                   <VStack gap="3" alignItems="stretch">
                     <Text as="h3" fontWeight="semibold">
-                      Events you both went to <Text as="span" color="fg.muted" fontWeight="normal">({result.shared.length})</Text>
+                      {t("Events you both went to", "一緒に参加したイベント")} <Text as="span" color="fg.muted" fontWeight="normal">({result.shared.length})</Text>
                     </Text>
-                    {!result.shared.length && <Text size="sm" color="fg.muted">No shared events in this range.</Text>}
+                    {!result.shared.length && <Text size="sm" color="fg.muted">{t("No shared events in this range.", "この期間に共通のイベントはありません。")}</Text>}
                     <VStack as="ul" gap="0" alignItems="stretch">
                       {result.shared.map((event) => (
                         <Grid as="li" key={event.href} gridTemplateColumns="96px 1fr" gap="3" py="2" borderBottomWidth="1px" borderColor="border.subtle">
-                          <Text size="sm" color="fg.muted" fontVariantNumeric="tabular-nums">{formatDisplayDate(event.date)}</Text>
+                          <Text size="sm" color="fg.muted" fontVariantNumeric="tabular-nums">{new Date(`${event.date.slice(0, 10)}T00:00:00`).toLocaleDateString(localeTag, { year: "numeric", month: "short", day: "numeric" })}</Text>
                           <Box minW="0">
                             <styled.a href={`https://www.eventernote.com${event.href}`} target="_blank" rel="noopener noreferrer" fontSize="sm" fontWeight="medium" _hover={{ textDecoration: "underline" }}>
                               {event.name}
@@ -266,27 +267,27 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
                   <Grid gridTemplateColumns={{ base: "1fr", md: "1fr 1fr" }} gap="6">
                     <VStack gap="2" alignItems="stretch">
                       <Text as="h3" fontWeight="semibold">
-                        Artists you both saw <Text as="span" color="fg.muted" fontWeight="normal">({result.sharedArtistCount})</Text>
+                      {t("Artists you both saw", "一緒に見たアーティスト")} <Text as="span" color="fg.muted" fontWeight="normal">({result.sharedArtistCount})</Text>
                       </Text>
-                      <Text size="xs" color="fg.muted">Ranked by the smaller of the two counts.</Text>
+                      <Text size="xs" color="fg.muted">{t("Ranked by the smaller of the two counts.", "2人のうち少ない方の出演回数順です。")}</Text>
                       {result.sharedArtists.map(([name, mine, theirs]) => (
                         <HStack key={name} justifyContent="space-between" gap="3" fontSize="sm">
                           <Text truncate>{name}</Text>
                           <Text color="fg.muted" whiteSpace="nowrap" fontVariantNumeric="tabular-nums">{mine} / {theirs}</Text>
                         </HStack>
                       ))}
-                      {!result.sharedArtists.length && <Text size="sm" color="fg.muted">No artists in common.</Text>}
+                      {!result.sharedArtists.length && <Text size="sm" color="fg.muted">{t("No artists in common.", "共通のアーティストはいません。")}</Text>}
                     </VStack>
                     <VStack gap="2" alignItems="stretch">
-                      <Text as="h3" fontWeight="semibold">Venues you both went to</Text>
-                      <Text size="xs" color="fg.muted">Your visits / theirs.</Text>
+                      <Text as="h3" fontWeight="semibold">{t("Venues you both went to", "一緒に行った会場")}</Text>
+                      <Text size="xs" color="fg.muted">{t("Your visits / theirs.", "あなた / 相手の訪問回数です。")}</Text>
                       {result.sharedVenues.map(([name, mine, theirs]) => (
                         <HStack key={name} justifyContent="space-between" gap="3" fontSize="sm">
                           <Text truncate>{name}</Text>
                           <Text color="fg.muted" whiteSpace="nowrap" fontVariantNumeric="tabular-nums">{mine} / {theirs}</Text>
                         </HStack>
                       ))}
-                      {!result.sharedVenues.length && <Text size="sm" color="fg.muted">No venues in common.</Text>}
+                      {!result.sharedVenues.length && <Text size="sm" color="fg.muted">{t("No venues in common.", "共通の会場はありません。")}</Text>}
                     </VStack>
                   </Grid>
                 </>

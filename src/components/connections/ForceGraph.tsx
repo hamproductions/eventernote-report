@@ -3,6 +3,7 @@ import { Minus, Plus, Maximize } from "lucide-react";
 import { Box, HStack } from "styled-system/jsx";
 import { css } from "styled-system/css";
 import { IconButton } from "~/components/ui/icon-button";
+import { useLocale } from "~/contexts/LocaleContext";
 import type { ArtistGraph } from "~/shared/utils/artistGraph";
 import { ForceSim } from "~/shared/utils/forceLayout";
 import { ACCENT, groupColor, SIDE_COLORS } from "./palette";
@@ -46,6 +47,7 @@ function prefersReducedMotion() {
 }
 
 export function ForceGraph({ graph, comparing, showLabels, selected, highlightCluster, onSelect, centerOn }: ForceGraphProps) {
+  const { t } = useLocale();
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const simRef = useRef<ForceSim | null>(null);
@@ -315,7 +317,7 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
         height={size.h}
         viewBox={`0 0 ${size.w} ${size.h}`}
         role="img"
-        aria-label={`Artist connection graph with ${graph.nodes.length} artists and ${graph.links.length} links. Artists who perform together often sit close. The lists beside the graph give the same information as text.`}
+        aria-label={t("Artist connection graph with " + graph.nodes.length + " artists and " + graph.links.length + " links. Artists who perform together often sit close. The lists beside the graph give the same information as text.", graph.nodes.length + "人のアーティストと" + graph.links.length + "本のつながりを示す相関図です。同じイベントに出演することが多いアーティストほど近くに配置されます。グラフ横の一覧にも同じ情報を表示しています。")}
         className={css({ display: "block", cursor: "grab", userSelect: "none", _active: { cursor: "grabbing" } })}
         onPointerDown={onBackgroundDown}
         onPointerMove={onMove}
@@ -383,7 +385,7 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
                   }}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${node.id}, ${node.count} events, ${node.degree} connections`}
+                  aria-label={t(node.id + ", " + node.count + " events, " + node.degree + " connections", node.id + "、参加イベント" + node.count + "件、つながり" + node.degree + "件")}
                   aria-pressed={selected === node.id}
                   className={css({ cursor: "pointer", outline: "none", "&:focus-visible circle.ring": { stroke: "var(--colors-fg-default)", strokeWidth: "2.5px" } })}
                 >
@@ -427,9 +429,9 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
       </svg>
 
       <HStack position="absolute" right="3" bottom="3" gap="1" bg="bg.default" borderWidth="1px" borderColor="border.subtle" borderRadius="md" p="0.5">
-        <IconButton size="sm" variant="ghost" aria-label="Zoom in" onClick={() => zoomBy(1.3)}><Plus /></IconButton>
-        <IconButton size="sm" variant="ghost" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.3)}><Minus /></IconButton>
-        <IconButton size="sm" variant="ghost" aria-label="Fit graph to view" onClick={fit}><Maximize /></IconButton>
+        <IconButton size="sm" variant="ghost" aria-label={t("Zoom in", "拡大")} onClick={() => zoomBy(1.3)}><Plus /></IconButton>
+        <IconButton size="sm" variant="ghost" aria-label={t("Zoom out", "縮小")} onClick={() => zoomBy(1 / 1.3)}><Minus /></IconButton>
+        <IconButton size="sm" variant="ghost" aria-label={t("Fit graph to view", "全体を表示")} onClick={fit}><Maximize /></IconButton>
       </HStack>
     </Box>
   );

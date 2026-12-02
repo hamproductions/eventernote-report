@@ -5,6 +5,8 @@ import * as Accordion from "~/components/ui/styled/accordion";
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
 import type { EnhancedEvent } from "~/shared/types/event";
+import { useLocale } from "~/contexts/LocaleContext";
+import { formatDashboardDate, formatDashboardNumber } from "./formatting";
 
 interface ArtistAttendance {
   name: string;
@@ -34,12 +36,17 @@ interface TopArtistsVenuesProps {
 function AttendanceSummary({
   attended,
   total,
+  t,
+  localeTag,
 }: {
   attended: number;
   total: number;
+  t: (english: string, japanese: string) => string;
+  localeTag: 'en-US' | 'ja-JP';
 }) {
   const missed = total - attended;
   const pct = Math.round((attended / total) * 1000) / 10;
+  const n = (value: number) => formatDashboardNumber(value, localeTag);
 
   return (
     <Box
@@ -50,10 +57,10 @@ function AttendanceSummary({
     >
       <HStack justifyContent="space-between" mb="2">
         <Text size="xs" fontWeight="semibold" color="fg.default">
-          Attendance
+          {t("Attendance", "参加率")}
         </Text>
         <Text size="xs" fontWeight="bold" color="colorPalette.text">
-          {pct}%
+          {formatDashboardNumber(pct, localeTag, { maximumFractionDigits: 1 })}%
         </Text>
       </HStack>
 
@@ -78,17 +85,17 @@ function AttendanceSummary({
         <HStack gap="1.5" alignItems="center">
           <Box w="8px" h="8px" borderRadius="full" bg="colorPalette.default" />
           <Text size="xs" color="fg.muted">
-            Attended <Text as="span" fontWeight="bold" color="fg.default">{attended}</Text>
+            {t("Attended", "参加済み")} <Text as="span" fontWeight="bold" color="fg.default">{n(attended)}</Text>
           </Text>
         </HStack>
         <HStack gap="1.5" alignItems="center">
           <Box w="8px" h="8px" borderRadius="full" bg="border.default" />
           <Text size="xs" color="fg.muted">
-            Missed <Text as="span" fontWeight="bold" color="fg.default">{missed}</Text>
+            {t("Missed", "未参加")} <Text as="span" fontWeight="bold" color="fg.default">{n(missed)}</Text>
           </Text>
         </HStack>
         <Text size="xs" color="fg.subtle">
-          / {total} total
+          / {n(total)} {t("total", "合計")}
         </Text>
       </HStack>
     </Box>
@@ -111,6 +118,8 @@ export function TopArtistsVenues({
   getArtistsViewLabel,
   getVenuesViewLabel
 }: TopArtistsVenuesProps) {
+  const { t, localeTag } = useLocale();
+  const n = (value: number) => formatDashboardNumber(value, localeTag);
   const attendanceMap = new Map(
     (artistAttendance || []).map(a => [a.name, a])
   );
@@ -121,8 +130,8 @@ export function TopArtistsVenues({
           <Card.Header>
             <HStack justifyContent="space-between">
               <Box>
-                <Card.Title>Top Artists</Card.Title>
-                <Card.Description>Most frequently attended</Card.Description>
+                <Card.Title>{t("Top Artists", "参加回数の多いアーティスト")}</Card.Title>
+                <Card.Description>{t("Most frequently attended", "参加回数順")}</Card.Description>
               </Box>
               <Button
                 size="sm"
@@ -151,12 +160,12 @@ export function TopArtistsVenues({
                       <VStack gap="1" flex="1" alignItems="stretch">
                         <HStack justifyContent="space-between" gap="4">
                           <Text size="sm" fontWeight="medium" color="fg.default">
-                            {idx + 1}. {artist}
+                            {n(idx + 1)}. {artist}
                           </Text>
                           <HStack gap="2" alignItems="baseline">
-                            {hasAttendance && (
+                            {pct !== null && (
                               <Text size="xs" color="fg.muted">
-                                {pct}%
+                                {formatDashboardNumber(pct, localeTag, { maximumFractionDigits: 1 })}%
                               </Text>
                             )}
                             <Text
@@ -166,11 +175,11 @@ export function TopArtistsVenues({
                               minW="10"
                               textAlign="right"
                             >
-                              {count}
+                              {n(count)}
                             </Text>
                           </HStack>
                         </HStack>
-                        {hasAttendance && (
+                        {pct !== null && filteredCount !== undefined && filteredTotal !== undefined && (
                           <Box
                             h="3px"
                             borderRadius="full"
@@ -191,10 +200,12 @@ export function TopArtistsVenues({
                     </Accordion.ItemTrigger>
                     <Accordion.ItemContent>
                       <VStack gap="2" alignItems="stretch" pt="3">
-                        {hasAttendance && (
+                        {pct !== null && filteredCount !== undefined && filteredTotal !== undefined && (
                           <AttendanceSummary
                             attended={filteredCount}
                             total={filteredTotal}
+                            t={t}
+                            localeTag={localeTag}
                           />
                         )}
                         {events
@@ -212,7 +223,7 @@ export function TopArtistsVenues({
                               _hover={{ bg: "bg.subtle" }}
                             >
                               <Text size="sm" color="fg.muted">
-                                • {event.date.split(" ")[0]} - {event.name}
+                                • {t(`${formatDashboardDate(event.date, localeTag)} - ${event.name}`, `${formatDashboardDate(event.date, localeTag, { year: 'numeric', month: 'short', day: 'numeric' })} ${event.name}`)}
                               </Text>
                             </styled.a>
                           ))}
@@ -230,8 +241,8 @@ export function TopArtistsVenues({
         <Card.Header>
           <HStack justifyContent="space-between">
             <Box>
-              <Card.Title>Top Venues</Card.Title>
-              <Card.Description>Most visited venues</Card.Description>
+              <Card.Title>{t("Top Venues", "訪問回数の多い会場")}</Card.Title>
+              <Card.Description>{t("Most visited venues", "訪問回数順")}</Card.Description>
             </Box>
             <Button
               size="sm"
@@ -252,7 +263,7 @@ export function TopArtistsVenues({
                   <Accordion.ItemTrigger>
                     <HStack justifyContent="space-between" flex="1" gap="4">
                       <Text size="sm" fontWeight="medium" color="fg.default">
-                        {idx + 1}. {venue}
+                        {n(idx + 1)}. {venue}
                       </Text>
                       <Text
                         size="lg"
@@ -261,7 +272,7 @@ export function TopArtistsVenues({
                         minW="10"
                         textAlign="right"
                       >
-                        {venueEvents.length}
+                        {n(venueEvents.length)}
                       </Text>
                     </HStack>
                     <Accordion.ItemIndicator />
@@ -281,7 +292,7 @@ export function TopArtistsVenues({
                           _hover={{ bg: "bg.subtle" }}
                         >
                           <Text size="sm" color="fg.muted">
-                            • {event.date.split(" ")[0]} - {event.name}
+                            • {t(`${formatDashboardDate(event.date, localeTag)} - ${event.name}`, `${formatDashboardDate(event.date, localeTag, { year: 'numeric', month: 'short', day: 'numeric' })} ${event.name}`)}
                           </Text>
                         </styled.a>
                       ))}

@@ -13,6 +13,11 @@ const isProduction = process.env.NODE_ENV === 'production';
 const root = process.cwd();
 
 const app = new Elysia();
+const redirectMatome = ({ request }: { request: Request }) => {
+  const url = new URL(request.url);
+  url.pathname = '/eventernote-matome';
+  return Response.redirect(url, 308);
+};
 
 // Setup Vike dev middleware in development
 if (!isProduction) {
@@ -48,6 +53,9 @@ app
       .use(artistRoutes)
       .use(placeRoutes)
   )
+
+  .get('/recap', redirectMatome)
+  .head('/recap', redirectMatome)
 
   // Vike SSR handler - must be last
   .get('/*', async ({ request }) => {

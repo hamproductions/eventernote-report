@@ -12,7 +12,7 @@ interface RecapLoadingProps {
 
 const STAGES = {
   ja: { events: 'イベントを読み込み中', artists: '出演者情報を確認中', comparison: '前年との比較を準備中', viewer: 'まとめを準備中' },
-  en: { events: 'Loading your events', artists: 'Checking artist information', comparison: 'Preparing last year’s comparison', viewer: 'Preparing your recap' }
+  en: { events: 'Loading your events', artists: 'Checking artist information', comparison: 'Preparing last year’s comparison', viewer: 'Preparing イベノまとめ' }
 };
 
 export function RecapLoading({ locale, userId, year, color, stage, progress, overlay }: RecapLoadingProps) {
@@ -20,7 +20,7 @@ export function RecapLoading({ locale, userId, year, color, stage, progress, ove
   return (
     <section className={`recap-loading${overlay ? ' recap-loading-overlay' : ''}`} style={{ background: color }} role="status" aria-live="polite">
       <div className="recap-loading-content">
-        <p className="recap-loading-brand">Eventernote {locale === 'ja' ? 'まとめ' : 'Recap'}</p>
+        <p className="recap-loading-brand">イベノまとめ</p>
         <p className="recap-loading-year">{year}</p>
         <p className="recap-loading-user">{userId}</p>
         <Spinner size="lg" label="" aria-hidden="true" style={{ color: '#FFFFFF' }} />

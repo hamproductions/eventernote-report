@@ -10,18 +10,21 @@ import {
   ResponsiveContainer
 } from "recharts";
 import { token } from "styled-system/tokens";
+import { useLocale } from "~/contexts/LocaleContext";
+import { formatDashboardMonth, formatDashboardNumber } from "./formatting";
 
 interface MonthlyBreakdownProps {
   monthlyBreakdown: [string, number][];
 }
 
 export function MonthlyBreakdown({ monthlyBreakdown }: MonthlyBreakdownProps) {
+  const { t, localeTag } = useLocale();
   return (
     <Card.Root>
       <Card.Header>
-        <Card.Title>Events per month</Card.Title>
+        <Card.Title>{t("Events per month", "月ごとのイベント数")}</Card.Title>
         <Card.Description>
-          Which months were busiest
+          {t("Which months were busiest", "イベントへの参加が多かった月を表示します。")}
         </Card.Description>
       </Card.Header>
       <Card.Body>
@@ -31,10 +34,8 @@ export function MonthlyBreakdown({ monthlyBreakdown }: MonthlyBreakdownProps) {
               data={monthlyBreakdown
                 .reverse()
                 .map(([month, count]) => {
-                  const [year, monthNum] = month.split('-');
-                  const date = new Date(parseInt(year), parseInt(monthNum) - 1);
                   return {
-                    month: date.toLocaleDateString('en-US', { month: 'long' }),
+                    month: formatDashboardMonth(month, localeTag, false),
                     events: count
                   };
                 })}
@@ -46,8 +47,9 @@ export function MonthlyBreakdown({ monthlyBreakdown }: MonthlyBreakdownProps) {
                 opacity={0.3}
               />
               <XAxis dataKey="month" tick={{ fill: token.var("colors.fg.muted"), fontSize: 12 }} />
-              <YAxis tick={{ fill: token.var("colors.fg.muted"), fontSize: 12 }} />
+              <YAxis tick={{ fill: token.var("colors.fg.muted"), fontSize: 12 }} tickFormatter={(value) => formatDashboardNumber(Number(value), localeTag)} />
               <Tooltip
+                formatter={(value) => [formatDashboardNumber(Number(value), localeTag), t("events", "イベント") ]}
                 contentStyle={{
                   backgroundColor: token.var("colors.bg.default"),
                   border: "1px solid",

@@ -8,6 +8,7 @@ import { IconButton } from "~/components/ui/icon-button";
 import { Text } from "~/components/ui/text";
 import { LoadingStatus } from "./LoadingStatus";
 import { PillGroup } from "./PillGroup";
+import { useLocale } from "~/contexts/LocaleContext";
 
 interface ConnectedUser {
   userId: string;
@@ -25,13 +26,14 @@ export function PeopleDrawer({ open, tab, userId, expected, onTabChange, onOpenC
   onOpenChange: (open: boolean) => void;
   onSelect: (userId: string) => void;
 }) {
+  const { t } = useLocale();
   const [filter, setFilter] = useState("");
   const { data, isLoading, error } = useQuery<{ following: ConnectedUser[]; followers: ConnectedUser[] }>({
     queryKey: ["connections", userId],
     queryFn: async () => {
       const res = await fetch(`/api/user-profile/${encodeURIComponent(userId)}/connections`);
       const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load followers");
+      if (!res.ok || !result.success) throw new Error(result.error || t("Failed to load followers", "フォロワーを読み込めませんでした"));
       return result.data;
     },
     enabled: open,
@@ -52,11 +54,11 @@ export function PeopleDrawer({ open, tab, userId, expected, onTabChange, onOpenC
           <Drawer.Header>
             <HStack justifyContent="space-between" alignItems="flex-start">
               <Box>
-                <Drawer.Title>People</Drawer.Title>
-                <Drawer.Description>Pick someone to open their report. Back returns here.</Drawer.Description>
+                <Drawer.Title>{t("People", "つながり")}</Drawer.Title>
+                <Drawer.Description>{t("Pick someone to open their report. Back returns here.", "ユーザーを選ぶと、その人のレポートを開きます。戻るとここに戻れます。")}</Drawer.Description>
               </Box>
               <Drawer.CloseTrigger asChild position="static">
-                <IconButton aria-label="Close people" variant="ghost" size="sm">
+                <IconButton aria-label={t("Close people", "一覧を閉じる")} variant="ghost" size="sm">
                   <X />
                 </IconButton>
               </Drawer.CloseTrigger>
@@ -65,24 +67,24 @@ export function PeopleDrawer({ open, tab, userId, expected, onTabChange, onOpenC
           <Drawer.Body>
             <VStack gap="4" alignItems="stretch">
               <PillGroup
-                label="List"
+                label={t("List", "一覧")}
                 value={tab}
-                options={[["following", `Following${expected ? ` ${expected.following}` : ""}`], ["followers", `Followers${expected ? ` ${expected.followers}` : ""}`]] as const}
+                options={[["following", t(`Following${expected ? ` ${expected.following}` : ""}`, `フォロー中${expected ? ` ${expected.following}人` : ""}`)], ["followers", t(`Followers${expected ? ` ${expected.followers}` : ""}`, `フォロワー${expected ? ` ${expected.followers}人` : ""}`)]] as const}
                 onChange={onTabChange}
               />
               <input
-                aria-label="Filter by user ID"
-                placeholder="Filter by user ID"
+                aria-label={t("Filter by user ID", "ユーザーIDで絞り込む")}
+                placeholder={t("Filter by user ID", "ユーザーIDで絞り込む")}
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 className={css({ h: "11", px: "3", borderWidth: "1px", borderColor: "border.control", borderRadius: "md", bg: "bg.default", color: "fg.default", fontSize: "sm" })}
               />
-              {isLoading && <LoadingStatus compact label="Loading people" />}
-              {error && <Text size="sm" color="fg.error" role="alert">{error.message}. Close and reopen to retry.</Text>}
+              {isLoading && <LoadingStatus compact label={t("Loading people", "ユーザーを読み込み中")} />}
+              {error && <Text size="sm" color="fg.error" role="alert">{t("Could not load this list.", "一覧を読み込めませんでした。")} {t("Close and reopen to retry.", "再試行するには、一度閉じてから開き直してください。")}</Text>}
               {data && expectedCount !== undefined && users.length < expectedCount && (
-                <Text size="xs" color="fg.muted">Showing {users.length} of {expectedCount} listed on Eventernote.</Text>
+                <Text size="xs" color="fg.muted">{t(`Showing ${users.length} of ${expectedCount} listed on Eventernote.`, `Eventernoteに表示されている${expectedCount}人のうち、${users.length}人を表示しています。`)}</Text>
               )}
-              {data && !shown.length && <Text size="sm" color="fg.muted">{query ? "No one matches that filter." : tab === "following" ? "Not following anyone yet." : "No followers yet."}</Text>}
+              {data && !shown.length && <Text size="sm" color="fg.muted">{query ? t("No one matches that filter.", "条件に一致する人はいません。") : tab === "following" ? t("Not following anyone yet.", "まだ誰もフォローしていません。") : t("No followers yet.", "フォロワーはいません。")}</Text>}
               <VStack as="ul" gap="1" alignItems="stretch">
                 {shown.map((user) => (
                   <HStack as="li" key={user.userId} gap="1" borderRadius="md" _hover={{ bg: "bg.subtle" }}>
@@ -109,10 +111,10 @@ export function PeopleDrawer({ open, tab, userId, expected, onTabChange, onOpenC
                       )}
                       <Box minW="0">
                         <Text size="sm" fontWeight="medium" truncate>{user.userId}</Text>
-                        <Text size="xs" color="fg.muted">Open report</Text>
+                        <Text size="xs" color="fg.muted">{t("Open report", "レポートを開く")}</Text>
                       </Box>
                     </styled.button>
-                    <IconButton asChild variant="ghost" size="sm" aria-label={`${user.userId} on Eventernote`}>
+                    <IconButton asChild variant="ghost" size="sm" aria-label={t(`${user.userId} on Eventernote`, `Eventernoteの${user.userId}さん`)}>
                       <a href={`https://www.eventernote.com/users/${encodeURIComponent(user.userId)}`} target="_blank" rel="noopener noreferrer">
                         <ExternalLink />
                       </a>

@@ -10,6 +10,7 @@ import { InfoTip } from "./InfoTip";
 import { UserSwitcher } from "./UserSwitcher";
 import type { RecentUser } from "~/contexts/ReportContext";
 import { Text } from "~/components/ui/text";
+import { useLocale } from "~/contexts/LocaleContext";
 
 interface UserProfileData {
   username: string;
@@ -20,11 +21,11 @@ interface UserProfileData {
 }
 
 export const DASHBOARD_SECTIONS = [
-  ["overview", "Overview", "Overview"],
-  ["activity", "Activity", "Activity"],
-  ["artists", "Artists & venues", "Artists"],
-  ["connections", "Connections", "Links"],
-  ["events", "Events", "Events"]
+  ["overview", "Overview", "概要", "Overview", "概要"],
+  ["activity", "Activity", "活動", "Activity", "活動"],
+  ["artists", "Artists & venues", "アーティスト・会場", "Artists", "アーティスト"],
+  ["connections", "Connections", "つながり", "Links", "つながり"],
+  ["events", "Events", "イベント", "Events", "イベント"]
 ] as const;
 
 interface DashboardHeaderProps {
@@ -130,6 +131,7 @@ export function DashboardHeader({
   onToggleColorMode,
   onChangeUser
 }: DashboardHeaderProps) {
+  const { locale, setLocale, t } = useLocale();
   const active = useActiveSection(showSections);
   const { headerRef, navRef, offset } = usePinnedOffset();
 
@@ -151,7 +153,7 @@ export function DashboardHeader({
         <HStack justifyContent="space-between" alignItems="center" gap="3">
           <VStack gap="0.5" alignItems="flex-start" minW="0">
             <Text as="span" size="xs" fontWeight="medium" color="fg.muted">
-              Eventernote Reports
+              {t("Eventernote Reports", "Eventernote レポート")}
             </Text>
             <HStack gap="2" alignItems="baseline" minW="0">
               <UserSwitcher
@@ -163,29 +165,29 @@ export function DashboardHeader({
               />
               {attendedCount !== undefined && (
                 <Text size="sm" color="fg.muted" whiteSpace="nowrap" hideBelow="sm">
-                  {attendedCount} events attended{favoritesOnly ? " with favorites" : ""}
+                  {t(`${attendedCount} events attended${favoritesOnly ? " with favorites" : ""}`, `参加したイベント ${attendedCount}件${favoritesOnly ? "（お気に入り出演あり）" : ""}`)}
                 </Text>
               )}
             </HStack>
           </VStack>
           <HStack gap="2" flexShrink="0">
             <Button size="sm" onClick={onOpenReceipt} display={view === 'upcoming' ? 'none' : undefined}>
-              <ReceiptText /> <Box as="span" hideBelow="sm">Print receipt</Box><Box as="span" hideFrom="sm">Receipt</Box>
+              <ReceiptText /> <Box as="span" hideBelow="sm">{t("Print receipt", "参加記録を印刷")}</Box><Box as="span" hideFrom="sm">{t("Receipt", "記録")}</Box>
             </Button>
             <Button size="sm" variant="outline" onClick={onOpenCompare} hideBelow="md" display={view === 'upcoming' ? 'none' : undefined}>
-              <Users /> Compare
+              <Users /> {t("Compare", "比較")}
             </Button>
             <Button size="sm" variant="outline" onClick={onExportStats} hideBelow="lg" display={view === 'upcoming' ? 'none' : undefined}>
-              <Download /> Save image
+              <Download /> {t("Save image", "画像を保存")}
             </Button>
             <HStack gap="1" hideBelow="md">
-              <IconButton size="sm" variant="ghost" aria-label="Reload from Eventernote" title="Reload from Eventernote (picks up registrations you just changed)" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing} display={view === 'upcoming' ? 'none' : undefined}>
+              <IconButton size="sm" variant="ghost" aria-label={t("Reload from Eventernote", "Eventernoteから再読み込み")} title={t("Reload from Eventernote (picks up registrations you just changed)", "Eventernoteから再読み込み（変更した参加登録を反映します）")} onClick={onRefresh} disabled={refreshing} aria-busy={refreshing} display={view === 'upcoming' ? 'none' : undefined}>
                 <RefreshCw className={refreshing ? css({ animation: "spin" }) : undefined} />
               </IconButton>
-              <IconButton size="sm" variant="ghost" aria-label={colorMode === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={onToggleColorMode}>
+              <IconButton size="sm" variant="ghost" aria-label={colorMode === "dark" ? t("Switch to light mode", "ライトモードに切り替え") : t("Switch to dark mode", "ダークモードに切り替え")} onClick={onToggleColorMode}>
                 {colorMode === "dark" ? <Sun /> : <Moon />}
               </IconButton>
-              <IconButton size="sm" variant="ghost" aria-label="Change user" title="Change user" onClick={onChangeUser}>
+              <IconButton size="sm" variant="ghost" aria-label={t("Change user", "ユーザーを変更")} title={t("Change user", "ユーザーを変更")} onClick={onChangeUser}>
                 <LogOut />
               </IconButton>
             </HStack>
@@ -200,18 +202,18 @@ export function DashboardHeader({
               }}
             >
               <Menu.Trigger asChild>
-                <IconButton size="sm" variant="outline" aria-label="More actions" hideFrom={view === 'upcoming' ? 'md' : 'lg'}>
+                <IconButton size="sm" variant="outline" aria-label={t("More actions", "その他の操作")} hideFrom={view === 'upcoming' ? 'md' : 'lg'}>
                   <Ellipsis />
                 </IconButton>
               </Menu.Trigger>
               <Portal>
                 <Menu.Positioner>
                   <Menu.Content minW="52">
-                    {view === 'report' && <Menu.Item gap="2" value="compare" hideFrom="md"><Users /> Compare with someone</Menu.Item>}
-                    {view === 'report' && <Menu.Item gap="2" value="save"><Download /> Save image</Menu.Item>}
-                    {view === 'report' && <Menu.Item gap="2" value="reload" hideFrom="md" disabled={refreshing}><RefreshCw /> Reload from Eventernote</Menu.Item>}
-                    <Menu.Item gap="2" value="theme" hideFrom="md">{colorMode === "dark" ? <Sun /> : <Moon />} {colorMode === "dark" ? "Light mode" : "Dark mode"}</Menu.Item>
-                    <Menu.Item gap="2" value="user" hideFrom="md"><LogOut /> Change user</Menu.Item>
+                    {view === 'report' && <Menu.Item gap="2" value="compare" hideFrom="md"><Users /> {t("Compare with someone", "ほかの人と比較")}</Menu.Item>}
+                    {view === 'report' && <Menu.Item gap="2" value="save"><Download /> {t("Save image", "画像を保存")}</Menu.Item>}
+                    {view === 'report' && <Menu.Item gap="2" value="reload" hideFrom="md" disabled={refreshing}><RefreshCw /> {t("Reload from Eventernote", "Eventernoteから再読み込み")}</Menu.Item>}
+                    <Menu.Item gap="2" value="theme" hideFrom="md">{colorMode === "dark" ? <Sun /> : <Moon />} {colorMode === "dark" ? t("Light mode", "ライトモード") : t("Dark mode", "ダークモード")}</Menu.Item>
+                    <Menu.Item gap="2" value="user" hideFrom="md"><LogOut /> {t("Change user", "ユーザーを変更")}</Menu.Item>
                   </Menu.Content>
                 </Menu.Positioner>
               </Portal>
@@ -219,32 +221,40 @@ export function DashboardHeader({
           </HStack>
         </HStack>
 
+        <Button asChild variant="outline" size="md" alignSelf="flex-start">
+          <a href={`/eventernote-matome?user=${encodeURIComponent(userId)}&lang=${locale}${favoritesOnly ? "&favorites=only" : ""}`}>イベノまとめ</a>
+        </Button>
+
         {view === 'report' && userProfile && (
           <HStack gap="1" flexWrap="wrap" fontSize="xs" color="fg.muted">
             <styled.button type="button" onClick={() => onOpenPeople("following")} display="inline-flex" alignItems="center" minH={{ base: "11", md: "auto" }} cursor="pointer" textDecoration="underline" textDecorationColor="fg.subtle" textUnderlineOffset="3px" _hover={{ color: "fg.default" }}>
-              {userProfile.following} following
+              {t(`${userProfile.following} following`, `フォロー ${userProfile.following}人`)}
             </styled.button>
             <span aria-hidden>·</span>
             <styled.button type="button" onClick={() => onOpenPeople("followers")} display="inline-flex" alignItems="center" minH={{ base: "11", md: "auto" }} cursor="pointer" textDecoration="underline" textDecorationColor="fg.subtle" textUnderlineOffset="3px" _hover={{ color: "fg.default" }}>
-              {userProfile.followers} followers
+              {t(`${userProfile.followers} followers`, `フォロワー ${userProfile.followers}人`)}
             </styled.button>
             <Box as="span" hideBelow="md" display="inline-flex" alignItems="center">
-              <span aria-hidden>·&nbsp;</span>{userProfile.totalEvents} registrations
-              <InfoTip label="Registrations">Every event on the Eventernote profile, including upcoming ones and duplicates. The report counts only attended events up to today.</InfoTip>
+              <span aria-hidden>·&nbsp;</span>{t(`${userProfile.totalEvents} registrations`, `参加登録 ${userProfile.totalEvents}件`)}
+              <InfoTip label={t("Registrations", "参加登録")}>{t("Every event on the Eventernote profile, including upcoming ones and duplicates. The report counts only attended events up to today.", "Eventernoteプロフィールにある今後の予定や重複を含む全イベント数です。このレポートでは今日までに参加したイベントを集計します。")}</InfoTip>
             </Box>
           </HStack>
         )}
 
-        <HStack gap="2" aria-label="Dashboard view" pb={view === 'upcoming' ? '3' : '0'}>
-          <Button size="sm" variant={view === 'report' ? 'solid' : 'ghost'} aria-pressed={view === 'report'} onClick={() => onViewChange('report')}>Report</Button>
-          <Button size="sm" variant={view === 'upcoming' ? 'solid' : 'ghost'} aria-pressed={view === 'upcoming'} onClick={() => onViewChange('upcoming')}>Upcoming</Button>
-          <Button size="sm" variant="ghost" asChild><a href={`/recap?user=${encodeURIComponent(userId)}${favoritesOnly ? '&favorites=1' : ''}`}>2026 Recap</a></Button>
+        <HStack gap="2" aria-label={t("Dashboard view", "表示画面")} pb={view === 'upcoming' ? '3' : '0'}>
+          <Button size="sm" variant={view === 'report' ? 'solid' : 'ghost'} aria-pressed={view === 'report'} onClick={() => onViewChange('report')}>{t("Report", "レポート")}</Button>
+          <Button size="sm" variant={view === 'upcoming' ? 'solid' : 'ghost'} aria-pressed={view === 'upcoming'} onClick={() => onViewChange('upcoming')}>{t("Upcoming", "今後の予定")}</Button>
+          <HStack role="group" aria-label={t("Language", "言語")} gap="0.5">
+            <Button size="xs" variant={locale === "en" ? "solid" : "ghost"} aria-pressed={locale === "en"} onClick={() => setLocale("en")}>EN</Button>
+            <Button size="xs" variant={locale === "ja" ? "solid" : "ghost"} aria-pressed={locale === "ja"} onClick={() => setLocale("ja")}>日本語</Button>
+          </HStack>
+
         </HStack>
 
         {view === 'report' && filters}
 
-        <HStack as="nav" ref={navRef} aria-label="Report sections" gap="1" overflowX="auto" mb="-1px" visibility={showSections ? "visible" : "hidden"} display={view === 'upcoming' ? 'none' : 'flex'}>
-          {DASHBOARD_SECTIONS.map(([id, label, short]) => (
+        <HStack as="nav" ref={navRef} aria-label={t("Report sections", "レポートのセクション")} gap="1" overflowX="auto" mb="-1px" visibility={showSections ? "visible" : "hidden"} display={view === 'upcoming' ? 'none' : 'flex'}>
+          {DASHBOARD_SECTIONS.map(([id, labelEn, labelJa, shortEn, shortJa]) => (
             <styled.a
               key={id}
               href={`#${id}`}
@@ -259,8 +269,8 @@ export function DashboardHeader({
               borderColor={active === id ? "colorPalette.default" : "transparent"}
               _hover={{ color: "fg.default" }}
             >
-              <Box as="span" hideBelow="sm">{label}</Box>
-              <Box as="span" hideFrom="sm">{short}</Box>
+              <Box as="span" hideBelow="sm">{t(labelEn, labelJa)}</Box>
+              <Box as="span" hideFrom="sm">{t(shortEn, shortJa)}</Box>
             </styled.a>
           ))}
         </HStack>

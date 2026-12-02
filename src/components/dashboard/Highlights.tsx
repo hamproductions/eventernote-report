@@ -2,7 +2,8 @@ import { Grid, Box } from "styled-system/jsx";
 import * as Card from "~/components/ui/styled/card";
 import { Text } from "~/components/ui/text";
 import { InfoTip } from "./InfoTip";
-import { formatDisplayDate, formatDisplayMonth } from "~/shared/utils/dateUtils";
+import { useLocale } from "~/contexts/LocaleContext";
+import { formatDashboardDate, formatDashboardMonth, formatDashboardNumber, formatDashboardWeekday } from "./formatting";
 
 interface HighlightData {
   label: string;
@@ -31,13 +32,13 @@ interface HighlightsProps {
   daysActivePercentage: number;
 }
 
-function getPersonality(weekendEventPct: number, avgPerMonth: number, maxPerDay: number): { title: string; desc: string } {
-  if (maxPerDay >= 10) return { title: "Event Machine", desc: "10 or more events on a single day." };
-  if (avgPerMonth >= 20) return { title: "Full-Time Fan", desc: "20 or more events a month on average." };
-  if (weekendEventPct >= 80) return { title: "Weekend Warrior", desc: "80% or more of your events were on weekends." };
-  if (weekendEventPct <= 30) return { title: "Weekday Regular", desc: "Most of your events were on weekdays." };
-  if (avgPerMonth >= 10) return { title: "Dedicated Fan", desc: "10 or more events a month on average." };
-  return { title: "Balanced Explorer", desc: "A mix of weekday and weekend events." };
+function getPersonality(weekendEventPct: number, avgPerMonth: number, maxPerDay: number, t: (english: string, japanese: string) => string): { title: string; desc: string } {
+  if (maxPerDay >= 10) return { title: t("Event Machine", "1日の参加数が多い"), desc: t("10 or more events on a single day.", "1日に10件以上のイベントに参加しています。") };
+  if (avgPerMonth >= 20) return { title: t("Full-Time Fan", "月の参加数が多い"), desc: t("20 or more events a month on average.", "月平均20件以上のイベントに参加しています。") };
+  if (weekendEventPct >= 80) return { title: t("Weekend Warrior", "週末中心"), desc: t("80% or more of your events were on weekends.", "参加イベントの80％以上が週末です。") };
+  if (weekendEventPct <= 30) return { title: t("Weekday Regular", "平日中心"), desc: t("Most of your events were on weekdays.", "参加イベントの多くが平日です。") };
+  if (avgPerMonth >= 10) return { title: t("Dedicated Fan", "参加頻度が高い"), desc: t("10 or more events a month on average.", "月平均10件以上のイベントに参加しています。") };
+  return { title: t("Balanced Explorer", "バランス型"), desc: t("A mix of weekday and weekend events.", "平日と週末の両方に参加しています。") };
 }
 
 export function Highlights({
@@ -54,61 +55,64 @@ export function Highlights({
   favoriteAttendance,
   daysActivePercentage,
 }: HighlightsProps) {
-  const personality = getPersonality(weekendPercentage, avgEventsPerMonth, maxEventsPerDay);
+  const { t, localeTag } = useLocale();
+  const number = (value: number) => formatDashboardNumber(value, localeTag);
+  const percent = (value: number) => formatDashboardNumber(value, localeTag, { maximumFractionDigits: 1 });
+  const personality = getPersonality(weekendPercentage, avgEventsPerMonth, maxEventsPerDay, t);
 
   const highlights = ([
     {
-      label: "Your eventing style",
+      label: t("Your eventing style", "参加スタイル"),
       value: personality.title,
       sub: personality.desc,
-      help: "Picked by rule, checked in this order: 10 or more events in one day, 20 or more events a month, 80% or more of events on weekends, 30% or fewer of events on weekends, 10 or more events a month. Otherwise Balanced Explorer.",
+      help: t("Based on your event count per day, average monthly events, and share of weekend events.", "1日のイベント数、月平均の参加数、週末の参加割合から判定しています。"),
     },
     topArtist ? {
-      label: "Most seen artist",
+      label: t("Most seen artist", "最多出演アーティスト"),
       value: topArtist.name,
-      sub: `${topArtist.count} events together`,
-      help: "Performer listed on the most of your events in this range.",
+      sub: `${number(topArtist.count)} ${t("events together", "イベントに出演")}`,
+      help: t("Performer listed on the most of your events in this range.", "この期間に参加したイベントへの出演回数が最も多いアーティストです。"),
     } : null,
     favoriteAttendance ? {
-      label: "Most loyal to",
+      label: t("Highest attendance rate", "参加率が最も高いアーティスト"),
       value: favoriteAttendance.name,
-      sub: `${favoriteAttendance.pct}% attendance rate`,
-      help: "Favorite artist whose events you went to the highest share of: events you attended ÷ all their events in this range, up to today.",
+      sub: `${percent(favoriteAttendance.pct)}% ${t("attendance rate", "参加率")}`,
+      help: t("Share of this artist's events in the range that you attended, up to today.", "今日までに開催されたこの期間のイベントのうち、参加した割合です。"),
     } : null,
     topVenue ? {
-      label: "Home venue",
+      label: t("Most visited venue", "最多訪問会場"),
       value: topVenue.name,
-      sub: `${topVenue.count} visits`,
-      help: "Venue you went to most often in this range.",
+      sub: `${number(topVenue.count)} ${t("visits", "回")}`,
+      help: t("Venue you went to most often in this range.", "この期間に最も多く訪れた会場です。"),
     } : null,
     {
-      label: "Longest streak",
-      value: `${longestDailyStreak} days`,
-      sub: longestWeeklyStreak > 1 ? `${longestWeeklyStreak} consecutive weeks` : undefined,
-      help: "Most consecutive days with at least one event. The second line is the most consecutive weeks (Monday to Sunday) with an event.",
+      label: t("Longest streak", "最長の連続参加"),
+      value: `${number(longestDailyStreak)} ${t("days", "日")}`,
+      sub: longestWeeklyStreak > 1 ? `${number(longestWeeklyStreak)} ${t("consecutive weeks", "週連続")}` : undefined,
+      help: t("Longest consecutive days with at least one event. The second line shows consecutive weeks (Monday to Sunday).", "イベントに参加した最長の連続日数です。2行目には月曜から日曜までの連続週数を表示します。"),
     },
     maxEventsPerDay >= 2 ? {
-      label: "Personal record",
-      value: `${maxEventsPerDay} events in 1 day`,
-      sub: maxEventsPerDayDate ? formatDisplayDate(maxEventsPerDayDate) : undefined,
+      label: t("Personal record", "最多参加記録"),
+      value: t(`${number(maxEventsPerDay)} events in 1 day`, `1日に${number(maxEventsPerDay)}件のイベント`),
+      sub: maxEventsPerDayDate ? formatDashboardDate(maxEventsPerDayDate, localeTag) : undefined,
     } : null,
     {
-      label: "Busiest month",
-      value: /^\d{4}-\d{2}$/.test(busiestMonth.month) ? formatDisplayMonth(busiestMonth.month) : busiestMonth.month,
-      sub: `${busiestMonth.count} events`,
+      label: t("Busiest month", "最多参加月"),
+      value: /^\d{4}-\d{2}$/.test(busiestMonth.month) ? formatDashboardMonth(busiestMonth.month, localeTag) : busiestMonth.month,
+      sub: `${number(busiestMonth.count)} ${t("events", "イベント")}`,
     },
     {
-      label: "Favorite day",
-      value: `${topDayOfWeek.day}s`,
-      sub: `${topDayOfWeek.count} events on this day`,
+      label: t("Favorite day", "最多参加曜日"),
+      value: formatDashboardWeekday(topDayOfWeek.day, localeTag),
+      sub: t(`${number(topDayOfWeek.count)} events on this day`, `この曜日に${number(topDayOfWeek.count)}件のイベント`),
     },
   ] as (HighlightData | null)[]).filter((h): h is HighlightData => h !== null);
 
   return (
     <Card.Root>
       <Card.Header>
-        <Card.Title>Highlights</Card.Title>
-        <Card.Description>The standouts in this range</Card.Description>
+        <Card.Title>{t("Highlights", "ハイライト")}</Card.Title>
+        <Card.Description>{t("The standouts in this range", "この期間の主な記録")}</Card.Description>
       </Card.Header>
       <Card.Body>
         <Grid columns={{ base: 1, sm: 2, lg: 4 }} gap="4">

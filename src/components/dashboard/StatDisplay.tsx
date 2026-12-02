@@ -2,29 +2,33 @@ import { VStack, Box } from 'styled-system/jsx';
 import * as Card from '~/components/ui/styled/card';
 import { Text } from '~/components/ui/text';
 import { InfoTip } from './InfoTip';
-import { type StatSection, type StatItem, STAT_SECTIONS, getStreakUnit } from './StatConfig';
+import { useLocale } from '~/contexts/LocaleContext';
+import { formatDashboardNumber } from './formatting';
+import { type StatSection, type StatItem, createStatSections, getStreakUnit } from './StatConfig';
 
 interface StatDisplayProps {
   analytics: any;
   sections?: StatSection[]; // Optional: override default sections
 }
 
-export function StatDisplay({ analytics, sections = STAT_SECTIONS }: StatDisplayProps) {
+export function StatDisplay({ analytics, sections }: StatDisplayProps) {
+  const { t, localeTag } = useLocale();
   if (!analytics) return null;
+  const displaySections = sections ?? createStatSections(t, localeTag);
 
   return (
     <VStack gap="8" alignItems="stretch">
       <Card.Root>
         <Card.Body pt="6">
           <VStack gap="6" alignItems="stretch">
-            {sections.map((section) => (
+            {displaySections.map((section) => (
               <VStack key={section.title} gap="3" alignItems="stretch">
                 <Text size="sm" fontWeight="semibold" color="fg.default">
                   {section.title}
                 </Text>
                 <Box display="grid" gap="4" className={section.columns}>
                   {section.stats.map((stat) => (
-                    <StatCard key={stat.id} stat={stat} analytics={analytics} />
+                    <StatCard key={stat.id} stat={stat} analytics={analytics} t={t} localeTag={localeTag} />
                   ))}
                 </Box>
               </VStack>
@@ -39,11 +43,16 @@ export function StatDisplay({ analytics, sections = STAT_SECTIONS }: StatDisplay
 interface StatCardProps {
   stat: StatItem;
   analytics: any;
+  t: (english: string, japanese: string) => string;
+  localeTag: 'en-US' | 'ja-JP';
 }
 
-function StatCard({ stat, analytics }: StatCardProps) {
+function StatCard({ stat, analytics, t, localeTag }: StatCardProps) {
   const primaryValue = stat.accessor(analytics);
   const secondaryValue = stat.secondaryAccessor?.(analytics);
+  const formattedPrimaryValue = typeof primaryValue === 'number'
+    ? formatDashboardNumber(primaryValue, localeTag)
+    : primaryValue ?? formatDashboardNumber(0, localeTag);
 
   // Determine styling based on stat type
   const isCurrentStreak = stat.id.includes('current') && stat.id.includes('Streak');
@@ -72,7 +81,7 @@ function StatCard({ stat, analytics }: StatCardProps) {
         // Date range format
         <VStack gap="0" alignItems="flex-start">
           <Text size="sm" fontWeight="semibold" color="fg.default">
-            {primaryValue}
+            {formattedPrimaryValue}
           </Text>
           {stat.secondaryLabel && (
             <Text size="xs" color="fg.muted">{stat.secondaryLabel}</Text>
@@ -89,7 +98,7 @@ function StatCard({ stat, analytics }: StatCardProps) {
             fontWeight="bold"
             color={primaryColor}
           >
-            {primaryValue || 0}
+            {formattedPrimaryValue}
           </Text>
 
           {/* Unit label for streaks */}
@@ -97,7 +106,8 @@ function StatCard({ stat, analytics }: StatCardProps) {
             <Text size="xs" color="fg.muted" fontWeight="medium">
               {getStreakUnit(
                 Number(primaryValue) || 0,
-                stat.id.toLowerCase().includes('daily') ? 'day' : 'week'
+                stat.id.toLowerCase().includes('daily') ? 'day' : 'week',
+                t
               )}
             </Text>
           )}

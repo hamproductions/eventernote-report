@@ -2,7 +2,7 @@ import type { ReactNode, RefObject } from "react";
 import { Box, HStack, VStack } from "styled-system/jsx";
 import { css } from "styled-system/css";
 import { encode } from "uqr";
-import { formatDisplayDate, formatDisplayMonth } from "~/shared/utils/dateUtils";
+import { useLocale } from "~/contexts/LocaleContext";
 
 export type PosterTheme = "dark" | "light";
 
@@ -57,7 +57,7 @@ function level(count: number, max: number) {
   return Math.min(4, 1 + Math.floor(((count - 1) / (max - 1)) * 3.999));
 }
 
-function DailyHeatmap({ dates, start, end, c }: { dates: string[]; start: string; end: string; c: Palette }) {
+function DailyHeatmap({ dates, start, end, c, localeTag }: { dates: string[]; start: string; end: string; c: Palette; localeTag: string }) {
   const counts = new Map<string, number>();
   for (const date of dates) counts.set(date, (counts.get(date) || 0) + 1);
   const first = new Date(toTime(start));
@@ -74,13 +74,14 @@ function DailyHeatmap({ dates, start, end, c }: { dates: string[]; start: string
       const time = first.getTime() + (week * 7 + day) * DAY;
       const key = dateKey(time);
       if (key >= start && (key.endsWith("-01") || key === start)) {
-        const label = new Date(time).toLocaleDateString("en-US", { month: "short" });
+        const label = new Date(time).toLocaleDateString(localeTag, { month: "short" });
         if (!months.length || months[months.length - 1].column < week - 2) months.push({ label, column: week });
       }
       column.push({ key, count: counts.get(key) || 0, inRange: key >= start && time <= last });
     }
     columns.push(column);
   }
+  const weekdayLabels = localeTag === "ja-JP" ? ["", "月", "", "水", "", "金", ""] : ["", "Mon", "", "Wed", "", "Fri", ""];
   return (
     <VStack gap="8px" alignItems="flex-start">
       <Box position="relative" h="20px" w="full" ml="40px">
@@ -90,7 +91,7 @@ function DailyHeatmap({ dates, start, end, c }: { dates: string[]; start: string
       </Box>
       <HStack gap="0" alignItems="flex-start">
         <VStack gap="3px" w="40px" fontSize="14px" alignItems="flex-start" style={{ color: c.muted }}>
-          {["", "Mon", "", "Wed", "", "Fri", ""].map((label, index) => (
+          {weekdayLabels.map((label, index) => (
             <Box key={index} style={{ lineHeight: `${cell}px`, height: cell }}>{label}</Box>
           ))}
         </VStack>
@@ -151,11 +152,14 @@ function QrCode({ value, size }: { value: string; size: number }) {
   );
 }
 
-function shortDate(date: string, withYear: boolean) {
-  return withYear ? formatDisplayDate(date) : formatDisplayDate(date).replace(/, \d{4}$/, "");
+function shortDate(date: string, withYear: boolean, localeTag: string) {
+  const options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+  if (withYear) options.year = "numeric";
+  return new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString(localeTag, options);
 }
 
 export function SharePoster({ data, theme, posterRef }: { data: PosterData; theme: PosterTheme; posterRef: RefObject<HTMLDivElement | null> }) {
+  const { t, localeTag } = useLocale();
   const c = PALETTES[theme];
   const multiYear = data.rangeStart.slice(0, 4) !== data.rangeEnd.slice(0, 4);
   const daily = toTime(data.rangeEnd) - toTime(data.rangeStart) <= 400 * DAY;
@@ -164,14 +168,14 @@ export function SharePoster({ data, theme, posterRef }: { data: PosterData; them
   const [headliner, ...rest] = data.topArtists;
   const second = rest.slice(0, 2);
   const third = rest.slice(2, 7);
-  const busiestMonth = data.busiestMonth ? (multiYear ? formatDisplayMonth(data.busiestMonth[0]) : formatDisplayMonth(data.busiestMonth[0]).replace(/ \d{4}$/, "")) : null;
+  const busiestMonth = data.busiestMonth ? new Date(`${data.busiestMonth[0]}-01T00:00:00`).toLocaleDateString(localeTag, { month: "long", ...(multiYear ? { year: "numeric" } : {}) }) : null;
 
   const lines: ReactNode[] = [
-    <>Out on {n(data.daysOut)} of {data.totalDays} days, and {n(data.weekendsOut[0])} of {data.weekendsOut[1]} weekends.</>,
-    data.maxDay.count > 1 && data.maxDay.date ? <>Record day: {n(`${data.maxDay.count} events`)} on {shortDate(data.maxDay.date, multiYear)}.</> : null,
-    data.streak.days > 1 && data.streak.start && data.streak.end ? <>Longest run: {n(`${data.streak.days} days`)} straight, {shortDate(data.streak.start, multiYear && data.streak.start.slice(0, 4) !== data.streak.end.slice(0, 4))} to {shortDate(data.streak.end, multiYear)}.</> : null,
-    data.busiestMonth ? <>Busiest month: {busiestMonth}, {n(data.busiestMonth[1])} events{data.weeklyStreak > 1 ? <>. {n(`${data.weeklyStreak} weeks`)} in a row with a show</> : null}.</> : null,
-    data.favoriteBest ? <>Most loyal to {data.favoriteBest.name}: {n(`${Math.round(data.favoriteBest.pct)}%`)} of their events.</> : <>{n(`${Math.round(data.weekendShare)}%`)} of events on a weekend, {n(data.multiEventDays)} days with two or more.</>
+    <>{t("Out on ", "参加日数 ")}{n(data.daysOut)}{t(` of ${data.totalDays} days, and `, `/${data.totalDays}日 · 週末 `)}{n(data.weekendsOut[0])}{t(` of ${data.weekendsOut[1]} weekends.`, `/${data.weekendsOut[1]}日`)}</>,
+    data.maxDay.count > 1 && data.maxDay.date ? <>{t("Record day: ", "最多参加日：")}{n(t(`${data.maxDay.count} events`, `${data.maxDay.count}件`))}{t(" on ", "（")}{shortDate(data.maxDay.date, multiYear, localeTag)}{t(".", "）")}</> : null,
+    data.streak.days > 1 && data.streak.start && data.streak.end ? <>{t("Longest run: ", "連続参加最長：")}{n(t(`${data.streak.days} days`, `${data.streak.days}日`))}{t(" straight, ", "。")}{shortDate(data.streak.start, multiYear && data.streak.start.slice(0, 4) !== data.streak.end.slice(0, 4), localeTag)}{t(" to ", " 〜 ")}{shortDate(data.streak.end, multiYear, localeTag)}{t(".", "。")}</> : null,
+    data.busiestMonth ? <>{t("Busiest month: ", "最多参加月：")}{busiestMonth}{t(", ", "、")}{n(data.busiestMonth[1])}{t(" events", "件")}{data.weeklyStreak > 1 ? <>{t(". ", " · ")}{n(t(`${data.weeklyStreak} weeks`, `${data.weeklyStreak}週連続`))}{t(" in a row with a show", "で参加")}</> : null}{t(".", "")}</> : null,
+    data.favoriteBest ? <>{t(`Most loyal to ${data.favoriteBest.name}: `, `${data.favoriteBest.name}：出演イベントの`)}{n(`${Math.round(data.favoriteBest.pct)}%`)}{t(" of their events.", "に参加")}</> : <>{n(`${Math.round(data.weekendShare)}%`)}{t(" of events on a weekend, ", "が週末のイベント · 1日2件以上は")}{n(data.multiEventDays)}{t(" days with two or more.", "日")}</>
   ].filter(Boolean);
 
   return (
@@ -191,26 +195,26 @@ export function SharePoster({ data, theme, posterRef }: { data: PosterData; them
       <HStack justifyContent="space-between" alignItems="flex-end" gap="32px">
         <VStack gap="0" alignItems="flex-start" minW="0">
           <Box fontSize="26px" fontWeight="600" style={{ color: c.muted }}>
-            {data.period}{data.favoritesOnly ? " · favorites only" : ""}
+            {data.period}{data.favoritesOnly ? t(" · favorites only", " · お気に入りのみ") : ""}
           </Box>
           <HStack alignItems="baseline" gap="20px">
             <Box fontSize="168px" fontWeight="900" lineHeight="1" letterSpacing="-0.06em" fontVariantNumeric="tabular-nums" style={{ color: c.accent }}>{data.totalEvents}</Box>
-            <Box fontSize="56px" fontWeight="800" letterSpacing="-0.02em">shows</Box>
+            <Box fontSize="56px" fontWeight="800" letterSpacing="-0.02em" whiteSpace="nowrap">{t("events", "件")}</Box>
           </HStack>
         </VStack>
         <VStack gap="2px" alignItems="flex-end" pb="22px" minW="0" maxW="360px">
           <Box fontSize="34px" fontWeight="800" textAlign="right" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" maxW="full">{data.name}</Box>
-          <Box fontSize="20px" textAlign="right" style={{ color: c.muted }}>{data.venues} venues · {data.artists} artists</Box>
+          <Box fontSize="20px" textAlign="right" style={{ color: c.muted }}>{t(`${data.venues} venues · ${data.artists} artists`, `会場 ${data.venues}か所 · アーティスト ${data.artists}組`)}</Box>
         </VStack>
       </HStack>
 
       <Box pt="22px" style={cut}>
-        {daily ? <DailyHeatmap dates={data.eventDates} start={data.rangeStart} end={data.rangeEnd} c={c} /> : <YearlyHeatmap dates={data.eventDates} c={c} />}
+        {daily ? <DailyHeatmap dates={data.eventDates} start={data.rangeStart} end={data.rangeEnd} c={c} localeTag={localeTag} /> : <YearlyHeatmap dates={data.eventDates} c={c} />}
       </Box>
 
       {headliner && (
         <VStack gap="10px" alignItems="center" textAlign="center" pt="22px" style={cut}>
-          <Box fontSize="18px" fontWeight="700" letterSpacing="0.2em" style={{ color: c.muted }}>LINEUP</Box>
+          <Box fontSize="18px" fontWeight="700" letterSpacing="0.2em" style={{ color: c.muted }}>{t("LINEUP", "出演アーティスト")}</Box>
           <Box fontSize="76px" fontWeight="900" lineHeight="1" letterSpacing="-0.03em" maxW="full" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
             {headliner[0]}<Box as="span" fontSize="30px" fontWeight="700" ml="10px" style={{ color: c.accent }}>×{headliner[1]}</Box>
           </Box>
@@ -239,13 +243,13 @@ export function SharePoster({ data, theme, posterRef }: { data: PosterData; them
 
       <VStack gap="8px" alignItems="flex-start" pt="22px" fontSize="27px" lineHeight="1.35" style={cut}>
         {lines.map((line, index) => (
-          <Box key={index}>{line}</Box>
+          <Box key={index} w="full" flexShrink="0">{line}</Box>
         ))}
       </VStack>
 
       {data.topVenues.length > 0 && (
         <Box fontSize="21px" lineHeight="1.5" lineClamp="2" style={{ color: c.muted }}>
-          <Box as="span" fontWeight="700" style={{ color: c.fg }}>Venues </Box>
+          <Box as="span" fontWeight="700" style={{ color: c.fg }}>{t("Venues ", "会場 ")}</Box>
           {data.topVenues.map(([name, count], index) => (
             <Box as="span" key={name}>{index > 0 ? " · " : ""}{name} ×{count}</Box>
           ))}
@@ -254,7 +258,7 @@ export function SharePoster({ data, theme, posterRef }: { data: PosterData; them
 
       <HStack justifyContent="space-between" alignItems="center" gap="32px" mt="auto" pt="20px" style={cut}>
         <VStack gap="2px" alignItems="flex-start" minW="0">
-          <Box fontSize="22px" fontWeight="700">@{data.userId} on Eventernote</Box>
+          <Box fontSize="22px" fontWeight="700">{t(`@${data.userId} on Eventernote`, `Eventernoteの@${data.userId}`)}</Box>
           <Box fontSize="18px" style={{ color: c.muted }}>{data.url.replace(/^https?:\/\//, "")}</Box>
         </VStack>
         <QrCode value={data.url} size={96} />

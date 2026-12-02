@@ -28,14 +28,14 @@ const chrome = (index, progress, locale, muted) => {
   let out = rect(0, 0, W, 48, C.ink);
   for (let i = 0; i < PAGES.length; i++) {
     const x = 10 + i * (width + 3);
-    out += rect(x, 8, width, 4, C.white, 'opacity="0.3"') + rect(x, 8, width * (i < index ? 1 : i === index ? progress : 0), 4, C.white);
+    out += rect(x, 8, width, 4, C.white, 'opacity="0.3"') + rect(x, 8, width * (i < index ? 1 : i === index ? clamp(progress) : 0), 4, C.white);
   }
-  out += txt(`${FACTS.handle} ${FACTS.year}`.trim(), 12, 34, 12, { f: 'ui', max: FACTS.favoritesOnly ? 148 : 184 });
+  out += txt(`${FACTS.handle} ${FACTS.year}`.trim(), 12, 34, 12, { f: 'ui', max: FACTS.favoritesOnly ? 118 : 196 });
   if (FACTS.favoritesOnly) {
     const badge = locale === 'ja' ? 'お気に入り' : 'FAVORITES';
-    out += rect(166, 20, 86, 18, C.cyan) + txt(badge, 209, 33, 11, { f: 'ui', fill: C.ink, anchor: 'middle', max: 80 });
+    out += rect(134, 20, 74, 18, C.cyan) + txt(badge, 171, 33, 11, { f: 'ui', fill: C.ink, anchor: 'middle', max: 68 });
   }
-  out += txt(locale === 'ja' ? 'EN' : '日本語', 288, 34, 12, { f: 'ui', anchor: 'middle' });
+  out += txt(locale === 'ja' ? 'EN' : '日本語', 284, 34, 12, { f: 'ui', anchor: 'middle' });
   out += group('translate(320 20)', path('M0 6h4l6-5v16l-6-5H0z', C.white) + (muted
     ? path('M14 5l8 8M22 5l-8 8', 'none', `stroke="${C.white}" stroke-width="2.2"`)
     : path('M14 4q5 5 0 10M18 1q9 8 0 16', 'none', `stroke="${C.white}" stroke-width="2.2"`)));
@@ -52,12 +52,13 @@ const spanText = (dates, L) => {
 const weekday = (iso, L) => new Intl.DateTimeFormat(L, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 const plural = (n, one, many) => (n === 1 ? one : many);
 const monthName = (month, locale) => (locale === 'ja' ? `${month}月` : MONTHS[month - 1]);
-const field = (color) => rect(0, 0, W, H, color);
+let sceneHeight = H;
+const field = (color, height = sceneHeight) => rect(0, 0, W, height, color);
 const slide = (k, dx, dy, inner) => (k <= 0 ? '' : group(`translate(${n2((1 - k) * dx)} ${n2((1 - k) * dy)})`, inner));
 const fade = (k, inner) => (k <= 0 ? '' : k >= 1 ? inner : `<g opacity="${Math.round(clamp(k, 0, 1) * 1000) / 1000}">${inner}</g>`);
 const squash = (sx, sy, inner, cx = 180, cy = 320) => group(`translate(${cx} ${cy}) scale(${Math.round(Math.max(0.006, sx) * 1000) / 1000} ${Math.round(Math.max(0.006, sy) * 1000) / 1000}) translate(${-cx} ${-cy})`, inner);
 const SCENES = {};
 
 const MORE_UNITS = { events: ['件のイベント', 'events', 'event'], dates: ['日', 'days', 'day'], listings: ['会場', 'venues', 'venue'], performers: ['組', 'performers', 'performer'], places: ['か所', 'places', 'place'] };
-const moreText = (n, unit, L) => (n ? (L === 'ja' ? `ほか${n}${MORE_UNITS[unit][0]}` : `+${n} more ${MORE_UNITS[unit][n === 1 ? 2 : 1]}`) : '');
+const moreText = () => '';
 const spokenMore = (n, unit, L) => (n ? `${L === 'ja' ? '。' : '. '}${moreText(n, unit, L)}` : '');

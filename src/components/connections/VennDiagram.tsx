@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useLocale } from "~/contexts/LocaleContext";
 import { layoutVenn } from "~/shared/utils/venn";
 import { SIDE_COLORS } from "./palette";
 
@@ -16,6 +17,7 @@ const H = 170;
 
 /** Two circles sized by how many each person has; the lens is how many they share. */
 export function VennDiagram({ nameA, nameB, sizeA, sizeB, shared, unit }: VennDiagramProps) {
+  const { t } = useLocale();
   const clipId = useId();
   const { rA, rB, d } = layoutVenn(sizeA, sizeB, shared, 72);
   const span = rA + d + rB;
@@ -37,7 +39,7 @@ export function VennDiagram({ nameA, nameB, sizeA, sizeB, shared, unit }: VennDi
   const text = { fill: "var(--colors-fg-default)", textAnchor: "middle" as const };
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${nameA} has ${sizeA} ${unit}, ${nameB} has ${sizeB}, ${shared} in common`} style={{ display: "block", maxHeight: 180 }}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={t(`${nameA} has ${sizeA} ${unit}, ${nameB} has ${sizeB}, ${shared} in common`, `${nameA}は${sizeA}${unit}、${nameB}は${sizeB}${unit}、共通は${shared}${unit}`)} style={{ display: "block", maxHeight: 180 }}>
       <defs>
         <clipPath id={clipId}>
           <circle cx={cxA} cy={cy} r={rA} />
@@ -53,10 +55,10 @@ export function VennDiagram({ nameA, nameB, sizeA, sizeB, shared, unit }: VennDi
       {shared > 0 && roomInLens <= 22 && (
         <g>
           <line x1={lensX} y1={cy - 4} x2={lensX} y2={cy - Math.min(rA, rB) - 14} stroke="var(--colors-fg-muted)" />
-          <text x={lensX} y={cy - Math.min(rA, rB) - 20} fontSize="14" fontWeight="700" {...text}>{shared} shared</text>
+          <text x={lensX} y={cy - Math.min(rA, rB) - 20} fontSize="14" fontWeight="700" {...text}>{t(`${shared} shared`, `共通 ${shared}${unit}`)}</text>
         </g>
       )}
-      {shared === 0 && <text x={W / 2} y={H - 10} fontSize="11" fill="var(--colors-fg-muted)" textAnchor="middle">Nothing in common</text>}
+      {shared === 0 && <text x={W / 2} y={H - 10} fontSize="11" fill="var(--colors-fg-muted)" textAnchor="middle">{t("Nothing in common", "共通項目なし")}</text>}
 
     </svg>
   );

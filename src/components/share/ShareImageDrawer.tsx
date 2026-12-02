@@ -9,12 +9,14 @@ import { Text } from "~/components/ui/text";
 import { LoadingStatus } from "~/components/dashboard/LoadingStatus";
 import { PillGroup } from "~/components/dashboard/PillGroup";
 import { SharePoster, type PosterData, type PosterTheme } from "./SharePoster";
+import { useLocale } from "~/contexts/LocaleContext";
 
 export function ShareImageDrawer({ open, onOpenChange, data }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   data: PosterData | null;
 }) {
+  const { t } = useLocale();
   const posterRef = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<PosterTheme>("dark");
   const [image, setImage] = useState<string | null>(null);
@@ -32,8 +34,8 @@ export function ShareImageDrawer({ open, onOpenChange, data }: {
         if (!posterRef.current) return;
         const url = await domToPng(posterRef.current, { scale: 1, width: 1080, height: 1350 });
         if (!cancelled) setImage(url);
-      } catch (renderError) {
-        if (!cancelled) setError(renderError instanceof Error ? renderError.message : "Could not draw the image.");
+      } catch {
+        if (!cancelled) setError(t("Could not draw the image.", "画像を作成できませんでした。"));
       } finally {
         if (!cancelled) setRendering(false);
       }
@@ -42,7 +44,7 @@ export function ShareImageDrawer({ open, onOpenChange, data }: {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, data, theme]);
+  }, [open, data, theme, t]);
 
   const fileName = data ? `eventernote-${data.userId}-${data.period.replace(/[^\w]+/g, "-").toLowerCase()}.png` : "eventernote.png";
 
@@ -60,7 +62,7 @@ export function ShareImageDrawer({ open, onOpenChange, data }: {
     const file = new File([blob], fileName, { type: "image/png" });
     if (navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: `${data?.name} on Eventernote` });
+        await navigator.share({ files: [file], title: t(`${data?.name} on Eventernote`, `Eventernoteの${data?.name}さん`) });
       } catch (shareError) {
         if (!(shareError instanceof DOMException && shareError.name === "AbortError")) download();
       }
@@ -77,11 +79,11 @@ export function ShareImageDrawer({ open, onOpenChange, data }: {
           <Drawer.Header>
             <HStack justifyContent="space-between" alignItems="flex-start">
               <Box>
-                <Drawer.Title>Save image</Drawer.Title>
-                <Drawer.Description>A 1080 × 1350 summary of this range, sized for social posts.</Drawer.Description>
+                <Drawer.Title>{t("Save image", "画像を保存")}</Drawer.Title>
+                <Drawer.Description>{t("A 1080 × 1350 summary of this range, sized for social posts.", "この期間の記録をまとめた1080 × 1350のSNS投稿用画像です。")}</Drawer.Description>
               </Box>
               <Drawer.CloseTrigger asChild position="static">
-                <IconButton aria-label="Close" variant="ghost" size="sm">
+                <IconButton aria-label={t("Close", "閉じる")} variant="ghost" size="sm">
                   <X />
                 </IconButton>
               </Drawer.CloseTrigger>
@@ -90,19 +92,19 @@ export function ShareImageDrawer({ open, onOpenChange, data }: {
           <Drawer.Body>
             <VStack gap="4" alignItems="stretch">
               <HStack justifyContent="space-between" gap="3" flexWrap="wrap">
-                <PillGroup label="Image theme" value={theme} options={[["dark", "Dark"], ["light", "Light"]] as const} onChange={setTheme} />
+                <PillGroup label={t("Image theme", "画像のテーマ")} value={theme} options={[["dark", t("Dark", "ダーク")], ["light", t("Light", "ライト")]] as const} onChange={setTheme} />
                 <HStack gap="2">
-                  <Button variant="outline" onClick={share} disabled={!image || rendering}><Share2 /> Share</Button>
-                  <Button onClick={download} disabled={!image || rendering}><Download /> Save PNG</Button>
+                  <Button variant="outline" onClick={share} disabled={!image || rendering}><Share2 /> {t("Share", "共有")}</Button>
+                  <Button onClick={download} disabled={!image || rendering}><Download /> {t("Save PNG", "PNGを保存")}</Button>
                 </HStack>
               </HStack>
-              {rendering && <LoadingStatus compact label="Drawing image" />}
+              {rendering && <LoadingStatus compact label={t("Drawing image", "画像を作成中")} />}
               {error && <Text size="sm" color="fg.error" role="alert">{error}</Text>}
-              {!data && <Text size="sm" color="fg.muted">Load a report first.</Text>}
+              {!data && <Text size="sm" color="fg.muted">{t("Load a report first.", "先にレポートを読み込んでください。")}</Text>}
               {image && (
                 <styled.img
                   src={image}
-                  alt={`Summary image for ${data?.name}, ${data?.period}`}
+                  alt={t(`Summary image for ${data?.name}, ${data?.period}`, `${data?.name}さんの${data?.period}の集計画像`)}
                   w="full"
                   h="auto"
                   borderRadius="lg"

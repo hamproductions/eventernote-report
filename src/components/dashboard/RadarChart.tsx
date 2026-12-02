@@ -12,22 +12,15 @@ import {
 } from "recharts";
 import { token } from "styled-system/tokens";
 import type { RadarStats } from "~/shared/types/stats";
+import { useLocale } from "~/contexts/LocaleContext";
+import { formatDashboardNumber } from "./formatting";
 
 interface RadarChartProps {
   radarStats: RadarStats;
 }
 
-// Dimension descriptions
-const dimensionDescriptions: Record<string, string> = {
-  "Multi-Venue\nDays": "Share of event days where you went to 2+ venues. 10% fills the axis.",
-  "Core\nArtists": "Artists you saw far more often than your average artist. 20 such artists fills the axis.",
-  "Attendance\nRate": "Days with an event, out of all days from your first to last event. 30% fills the axis.",
-  "Consistency": "How evenly spaced your event days are. Steady gaps score high, bursts and long breaks score low.",
-  "Weekend": "Weekends with at least one event, out of all weekends in the span.",
-  "Events\nper Day": "Average events on days you went out. 1.5 per day fills the axis."
-};
-
 export function RadarChart({ radarStats }: RadarChartProps) {
+  const { t, localeTag } = useLocale();
   const chartRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const narrow = width > 0 && width < 440;
@@ -46,55 +39,67 @@ export function RadarChart({ radarStats }: RadarChartProps) {
   // Transform radar stats into chart data format - clip values at 100 for display, show raw values in tooltip
   const chartData = [
     {
-      dimension: "Multi-Venue\nDays",
+      dimension: t("Multi-Venue\nDays", "複数会場を\n回った日"),
+      description: t("Share of event days where you went to 2+ venues. 10% fills the axis.", "参加日のうち、2か所以上の会場を訪れた割合です。10％で軸の最大になります。"),
       value: Math.min(radarStats.multiVenueHustle, 100),
       actualValue: radarStats.rawValues.multiVenueDaysPercent,
       fullMark: 100,
-      label: "%"
+      label: "%",
+      unit: "percent"
     },
     {
-      dimension: "Core\nArtists",
+      dimension: t("Core\nArtists", "参加回数の多い\nアーティスト"),
+      description: t("Artists you saw far more often than your average artist. 20 such artists fills the axis.", "平均より多く参加したアーティストの人数です。20組で軸の最大になります。"),
       value: Math.min(radarStats.activeArtistsCore, 100),
       actualValue: radarStats.rawValues.coreArtistsCount,
       fullMark: 100,
-      label: "artists"
+      label: t("artists", "組"),
+      unit: "artists"
     },
     {
-      dimension: "Attendance\nRate",
+      dimension: t("Attendance\nRate", "参加日の\n割合"),
+      description: t("Days with an event, out of all days from your first to last event. 30% fills the axis.", "最初から最後の参加日までのうち、イベントに参加した日の割合です。30％で軸の最大になります。"),
       value: Math.min(radarStats.activityRate, 100),
       actualValue: radarStats.rawValues.attendanceRatePercent,
       fullMark: 100,
-      label: "%"
+      label: "%",
+      unit: "percent"
     },
     {
-      dimension: "Consistency",
+      dimension: t("Consistency", "参加の間隔"),
+      description: t("How evenly spaced your event days are. Steady gaps score high, bursts and long breaks score low.", "参加日の間隔がどれだけ均等かを示します。一定なら高く、集中や長い空きがあると低くなります。"),
       value: Math.min(radarStats.consistency, 100),
       actualValue: radarStats.rawValues.consistencyScore,
       fullMark: 100,
-      label: ""
+      label: "",
+      unit: "score"
     },
     {
-      dimension: "Weekend",
+      dimension: t("Weekend", "週末参加率"),
+      description: t("Weekends with at least one event, out of all weekends in the span.", "対象期間の週末のうち、イベントに参加した週末の割合です。"),
       value: Math.min(radarStats.weekendWarrior, 100),
       actualValue: radarStats.rawValues.weekendActivityPercent,
       fullMark: 100,
-      label: "%"
+      label: "%",
+      unit: "percent"
     },
     {
-      dimension: "Events\nper Day",
+      dimension: t("Events\nper Day", "参加日の\nイベント数"),
+      description: t("Average events on days you went out. 1.5 per day fills the axis.", "参加日の平均イベント数です。1日あたり1.5件で軸の最大になります。"),
       value: Math.min(radarStats.intensity, 100),
       actualValue: radarStats.rawValues.eventsPerDay,
       fullMark: 100,
-      label: "events/day"
+      label: t("events/day", "イベント/日"),
+      unit: "eventsPerDay"
     }
   ];
 
   return (
     <Card.Root>
       <Card.Header>
-        <Card.Title>Eventing Profile</Card.Title>
+        <Card.Title>{t("Eventing Profile", "参加傾向")}</Card.Title>
         <Card.Description>
-          Six habits scored 0 to 100. Raw values and how each is scored are listed below.
+          {t("Six habits scored 0 to 100. Raw values and scoring details are listed below.", "6つの指標を0〜100で表示します。実数値と採点方法は下に記載しています。")}
         </Card.Description>
       </Card.Header>
       <Card.Body>
@@ -120,7 +125,7 @@ export function RadarChart({ radarStats }: RadarChartProps) {
               />
               <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
               <Radar
-                name="Your Stats"
+                name={t("Your Stats", "あなたの記録")}
                 dataKey="value"
                 stroke="#3b82f6"
                 fill="#3b82f6"
@@ -141,16 +146,13 @@ export function RadarChart({ radarStats }: RadarChartProps) {
 
                   const data = payload[0].payload;
                   const actualValue = data.actualValue;
-                  const label = data.label;
                   const dimension = data.dimension;
-                  const description = dimensionDescriptions[dimension];
-
-                  const displayValue =
-                    label === "artists"
-                      ? Math.round(actualValue)
-                      : actualValue.toFixed(1);
-                  const formattedValue = label
-                    ? `${displayValue} ${label}`
+                  const description = data.description;
+                  const displayValue = formatDashboardNumber(actualValue, localeTag, data.unit === 'artists'
+                    ? { maximumFractionDigits: 0 }
+                    : { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+                  const formattedValue = data.label
+                    ? `${displayValue} ${data.label}`
                     : displayValue;
 
                   return (
@@ -184,10 +186,10 @@ export function RadarChart({ radarStats }: RadarChartProps) {
               <Box as="dt" display="flex" justifyContent="space-between" gap="2" fontSize="xs" fontWeight="semibold" color="fg.default">
                 <span>{item.dimension.replace(/\n/g, " ")}</span>
                 <Box as="span" color="colorPalette.text" fontVariantNumeric="tabular-nums">
-                  {item.label === "artists" ? Math.round(item.actualValue) : item.actualValue.toFixed(1)}{item.label === "%" ? "%" : item.label ? ` ${item.label}` : ""}
+                  {formatDashboardNumber(item.actualValue, localeTag, item.unit === 'artists' ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 1, maximumFractionDigits: 1 })}{item.label === "%" ? "%" : item.label ? ` ${item.label}` : ""}
                 </Box>
               </Box>
-              <Box as="dd" fontSize="xs" color="fg.muted" mt="0.5">{dimensionDescriptions[item.dimension]}</Box>
+              <Box as="dd" fontSize="xs" color="fg.muted" mt="0.5">{item.description}</Box>
             </Box>
           ))}
         </Box>

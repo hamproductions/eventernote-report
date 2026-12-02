@@ -11,6 +11,8 @@ import {
   ResponsiveContainer
 } from "recharts";
 import { token } from "styled-system/tokens";
+import { useLocale } from "~/contexts/LocaleContext";
+import { formatDashboardMonth, formatDashboardNumber } from "./formatting";
 
 interface ArtistAttendanceGrowthProps {
   cumulativeArtistData: Record<string, any>[];
@@ -21,24 +23,23 @@ export function ArtistAttendanceGrowth({
   cumulativeArtistData,
   displayedArtists
 }: ArtistAttendanceGrowthProps) {
+  const { t, localeTag } = useLocale();
   if (cumulativeArtistData.length === 0) return null;
 
   // Format dates for display
   const formattedData = cumulativeArtistData.map(item => {
-    const [year, month] = item.date.split('-');
-    const date = new Date(parseInt(year), parseInt(month) - 1);
     return {
       ...item,
-      date: date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' })
+      date: formatDashboardMonth(item.date, localeTag)
     };
   });
 
   return (
     <Card.Root>
       <Card.Header>
-        <Card.Title>How your top artists added up</Card.Title>
+        <Card.Title>{t("How your top artists added up", "上位アーティストの参加回数の推移")}</Card.Title>
         <Card.Description>
-          Running total of events per artist. Steeper lines mean you saw them more often in that stretch.
+          {t("Running total of events per artist. Steeper lines mean you saw them more often in that stretch.", "アーティストごとのイベント数の累計です。線の傾きが大きい期間ほど、参加回数が多くなっています。")}
         </Card.Description>
       </Card.Header>
       <Card.Body>
@@ -60,8 +61,9 @@ export function ArtistAttendanceGrowth({
                 textAnchor="end"
                 height={80}
               />
-              <YAxis tick={{ fill: token.var("colors.fg.muted"), fontSize: 12 }} />
+              <YAxis tick={{ fill: token.var("colors.fg.muted"), fontSize: 12 }} tickFormatter={(value) => formatDashboardNumber(Number(value), localeTag)} />
               <Tooltip
+                formatter={(value) => formatDashboardNumber(Number(value), localeTag)}
                 contentStyle={{
                   backgroundColor: token.var("colors.bg.default"),
                   border: "1px solid",

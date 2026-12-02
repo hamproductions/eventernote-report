@@ -20,6 +20,7 @@ import { Switch } from '~/components/ui/switch';
 import { Text } from '~/components/ui/text';
 import { LoadingStatus } from '~/components/dashboard/LoadingStatus';
 import { PillGroup } from '~/components/dashboard/PillGroup';
+import { useLocale } from '~/contexts/LocaleContext';
 import { formatDate } from '~/shared/utils/dateUtils';
 import { drawReceipt, loadReceiptFont, rankRows, type ReceiptData } from './drawReceipt';
 import type { EnhancedEvent } from '~/shared/types/event';
@@ -37,7 +38,6 @@ interface ReceiptPanelProps {
 }
 
 const PAPER_WIDTHS = { '58': 384, '80': 576 } as const;
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const PRINTER_NAME_KEY = 'eventernote-printer-name';
 
 const fieldClass = css({
@@ -85,6 +85,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboardRange, favoriteArtists }: ReceiptPanelProps) {
+  const { locale, localeTag, t } = useLocale();
   const currentYear = new Date().getFullYear();
   const [mode, setMode] = useState<PeriodMode>('month');
   const [month, setMonth] = useState(previousMonth);
@@ -108,7 +109,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
     if (mode === 'month') {
       const [y, m] = month.split('-').map(Number);
       const end = formatDate(new Date(y, m, 0));
-      return { start: `${month}-01`, end: [end, today].sort()[0], label: `${MONTH_NAMES[m - 1]} ${y}` };
+      return { start: `${month}-01`, end: [end, today].sort()[0], label: new Intl.DateTimeFormat(localeTag, { year: 'numeric', month: 'long' }).format(new Date(y, m - 1, 1)) };
     }
     if (mode === 'year') {
       const end = `${year}-12-31`;
@@ -116,8 +117,9 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
     }
     const start = dashboardRange.startDate ? formatDate(dashboardRange.startDate) : null;
     const end = dashboardRange.endDate ? formatDate(dashboardRange.endDate) : null;
-    return { start, end, label: start ? `${start.replaceAll('-', '/')} - ${(end || today).replaceAll('-', '/')}` : 'All Time' };
-  }, [mode, month, year, dashboardRange]);
+    const formatRangeDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(localeTag, { year: 'numeric', month: 'numeric', day: 'numeric' });
+    return { start, end, label: start ? `${formatRangeDate(start)}${locale === 'ja' ? ' 〜 ' : ' - '}${formatRangeDate(end || today)}` : t('All Time', '全期間') };
+  }, [mode, month, year, dashboardRange, locale, localeTag, t]);
 
   const futurePeriod = !!period.start && period.start > formatDate(new Date());
 
@@ -163,10 +165,11 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
     const byCount = (map: Map<string, number>) => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const shown = maxEvents ? events.slice(0, maxEvents) : events;
     return {
-      title: 'EVENTER RECEIPT',
+      locale,
+      title: 'イベノまとめ',
       period: period.label,
       userId,
-      url: `${window.location.origin}/?user=${encodeURIComponent(userId)}`,
+      url: `${window.location.origin}/?user=${encodeURIComponent(userId)}&lang=${locale}`,
       cardholder,
       favoritesOnly,
       printedAt: new Date(),
@@ -174,18 +177,20 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
         rank: index + 1,
         name: event.name,
         detail: event.place,
-        amount: multiYear ? event.date.slice(2, 10).replaceAll('-', '/') : event.date.slice(5, 10).replace('-', '/')
+        amount: locale === 'ja'
+          ? new Date(`${event.date.slice(0, 10)}T00:00:00`).toLocaleDateString(localeTag, multiYear ? { year: '2-digit', month: 'numeric', day: 'numeric' } : { month: 'numeric', day: 'numeric' })
+          : multiYear ? event.date.slice(2, 10).replaceAll('-', '/') : event.date.slice(5, 10).replace('-', '/')
       })),
       eventsOmitted: events.length - shown.length,
-      artists: topArtists ? rankRows(byCount(artistCounts), name => name, topArtists) : [],
-      venues: showVenues ? rankRows(byCount(venueCounts), name => name, 5) : [],
+      artists: topArtists ? rankRows(byCount(artistCounts), name => name, topArtists, locale) : [],
+      venues: showVenues ? rankRows(byCount(venueCounts), name => name, 5, locale) : [],
       totalEvents: events.length,
       uniqueArtists: artistCounts.size,
       uniqueVenues: venueCounts.size,
       daysOut: new Set(events.map(event => event.date.slice(0, 10))).size,
-      since: events[0] ? events[0].date.slice(0, 10).replaceAll('-', '/') : null
+      since: events[0] ? locale === 'ja' ? new Date(`${events[0].date.slice(0, 10)}T00:00:00`).toLocaleDateString(localeTag, { year: 'numeric', month: 'numeric', day: 'numeric' }) : events[0].date.slice(0, 10).replaceAll('-', '/') : null
     };
-  }, [data, futurePeriod, favoriteArtists, favoritesOnly, period, maxEvents, topArtists, showVenues, userId, cardholder]);
+  }, [data, futurePeriod, favoriteArtists, favoritesOnly, period, maxEvents, topArtists, showVenues, userId, cardholder, locale, localeTag, t]);
 
   useEffect(() => {
     if (!receipt) return;
@@ -193,7 +198,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
     loadReceiptFont(receipt).finally(() => {
       if (cancelled) return;
       const canvas = drawReceipt(receipt, PAPER_WIDTHS[paper]);
-      canvas.setAttribute('aria-label', `Receipt preview for ${receipt.period}, ${receipt.totalEvents} events`);
+      canvas.setAttribute('aria-label', t('Receipt preview for ' + receipt.period + ', ' + receipt.totalEvents + ' events', receipt.period + 'のレシートプレビュー、イベント' + receipt.totalEvents + '件'));
       canvas.setAttribute('role', 'img');
       canvas.className = css({ display: 'block', w: 'full', h: 'auto', mixBlendMode: 'multiply' });
       previewRef.current?.replaceChildren(canvas);
@@ -202,7 +207,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
     return () => {
       cancelled = true;
     };
-  }, [receipt, paper, open]);
+  }, [receipt, paper, open, t]);
 
   const fileName = `eventer-receipt-${userId}-${period.label.replace(/[^\w]+/g, '-').toLowerCase()}.png`;
 
@@ -224,7 +229,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
     const file = new File([blob], fileName, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: `Eventer Receipt · ${period.label}` });
+        await navigator.share({ files: [file], title: t('Eventer Receipt · ' + period.label, 'イベノまとめレシート · ' + period.label) });
       } catch (shareError) {
         if (!(shareError instanceof DOMException && shareError.name === 'AbortError')) await download();
       }
@@ -240,10 +245,10 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
       abortRef.current?.abort();
       setPrinter(null);
       setPrintStatus('');
-      setPrintError('Printer disconnected. Press Print to reconnect.');
+      setPrintError(t('Printer disconnected. Press Print to reconnect.', 'プリンターとの接続が切れました。「印刷」を押して再接続してください。'));
     };
     setPrintError('');
-    setPrintStatus('Choose your printer in the browser dialog');
+    setPrintStatus(t('Choose your printer in the browser dialog', 'ブラウザーのダイアログでプリンターを選択してください'));
     try {
       const transport = connection === 'usb'
         ? await requestUsbPrinter({ onDisconnect })
@@ -252,12 +257,12 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
           : await requestBluetoothPrinter({ namePrefix: readPrinterName(), onDisconnect });
       if (connection === 'bluetooth' && transport.deviceName) savePrinterName(transport.deviceName);
       setPrinter(transport);
-      setPrintStatus(`Connected: ${transport.label}`);
+      setPrintStatus(t('Connected: ' + transport.label, '接続しました: ' + transport.label));
       return transport;
     } catch (connectError) {
       setPrintStatus('');
       if (!(connectError instanceof DOMException && connectError.name === 'NotFoundError')) {
-        setPrintError(connectError instanceof Error ? connectError.message : 'Could not connect. Turn the printer on and try again.');
+        setPrintError(locale === 'en' && connectError instanceof Error ? connectError.message : t('Could not connect. Turn the printer on and try again.', '接続できませんでした。プリンターの電源を入れて再試行してください。'));
       }
       return null;
     }
@@ -271,7 +276,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
     abortRef.current = controller;
     setPrintError('');
     setProgress(0);
-    setPrintStatus(`Printing on ${transport.label}`);
+    setPrintStatus(t('Printing on ' + transport.label, transport.label + 'で印刷中'));
     try {
       await printCanvas(transport, receiptCanvas, {
         printWidth: PAPER_WIDTHS[paper],
@@ -282,13 +287,13 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
         signal: controller.signal,
         onProgress: (sent, total) => setProgress(Math.round(sent / total * 100))
       });
-      setPrintStatus(`Printed on ${transport.label}`);
+      setPrintStatus(t('Printed on ' + transport.label, transport.label + 'で印刷しました'));
     } catch (sendError) {
       if (sendError instanceof DOMException && sendError.name === 'AbortError') {
-        setPrintStatus('Printing cancelled');
+        setPrintStatus(t('Printing cancelled', '印刷をキャンセルしました'));
       } else {
-        setPrintStatus(`Connected: ${transport.label}`);
-        setPrintError(sendError instanceof Error ? sendError.message : 'Printing failed. Check power and paper.');
+        setPrintStatus(t('Connected: ' + transport.label, '接続しました: ' + transport.label));
+        setPrintError(locale === 'en' && sendError instanceof Error ? sendError.message : t('Printing failed. Check power and paper.', '印刷できませんでした。電源と用紙を確認してください。'));
       }
     } finally {
       setProgress(null);
@@ -312,11 +317,11 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
           <Drawer.Header>
             <HStack justifyContent="space-between" alignItems="flex-start">
               <Box>
-                <Drawer.Title>Print receipt</Drawer.Title>
-                <Drawer.Description>Your events and top artists for a month or year, as a thermal-printer receipt.</Drawer.Description>
+                <Drawer.Title>{t('Print receipt', 'レシートを印刷')}</Drawer.Title>
+                <Drawer.Description>{t('Your events and top artists for a month or year, as a thermal-printer receipt.', '月または年ごとのイベントとアーティストを、レシート形式で印刷します。')}</Drawer.Description>
               </Box>
               <Drawer.CloseTrigger asChild position="static">
-                <IconButton aria-label="Close receipt" variant="ghost" size="sm">
+                <IconButton aria-label={t('Close receipt', 'レシートを閉じる')} variant="ghost" size="sm">
                   <X />
                 </IconButton>
               </Drawer.CloseTrigger>
@@ -326,19 +331,19 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
             <Grid gridTemplateColumns={{ base: '1fr', md: '280px 1fr' }} gap="6" alignItems="start">
               <VStack gap="5" alignItems="stretch" position={{ md: 'sticky' }} top="0">
                 <VStack gap="2" alignItems="stretch">
-                  <Text size="sm" fontWeight="semibold">Period</Text>
+                  <Text size="sm" fontWeight="semibold">{t('Period', '期間')}</Text>
                   <PillGroup
-                    label="Receipt period"
+                    label={t('Receipt period', 'レシートの対象期間')}
                     value={mode}
-                    options={[['month', 'Month'], ['year', 'Year'], ['range', 'Dashboard range']] as const}
+                    options={[['month', t('Month', '月')], ['year', t('Year', '年')], ['range', t('Dashboard range', 'ダッシュボードの期間')]] as const}
                     onChange={setMode}
                   />
                   {mode === 'month' && (
-                    <input aria-label="Month" type="month" value={month} max={formatDate(new Date()).slice(0, 7)}
+                    <input aria-label={t('Month', '月')} type="month" value={month} max={formatDate(new Date()).slice(0, 7)}
                       onChange={event => event.target.value && setMonth(event.target.value)} className={fieldClass} />
                   )}
                   {mode === 'year' && (
-                    <select aria-label="Year" value={year} onChange={event => setYear(Number(event.target.value))} className={fieldClass}>
+                    <select aria-label={t('Year', '年')} value={year} onChange={event => setYear(Number(event.target.value))} className={fieldClass}>
                       {years.map(value => <option key={value} value={value}>{value}</option>)}
                     </select>
                   )}
@@ -346,77 +351,81 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
                 </VStack>
 
                 <VStack gap="3" alignItems="stretch">
-                  <Text size="sm" fontWeight="semibold">Contents</Text>
+                  <Text size="sm" fontWeight="semibold">{t('Contents', '内容')}</Text>
                   <Switch size="sm" minH={{ base: "11", md: "auto" }} checked={favoritesOnly} disabled={!favoriteArtists.length}
                     onCheckedChange={details => setFavoritesOnly(details.checked)}>
-                    Favorites only{favoriteArtists.length ? '' : ' (no favorites)'}
+                    {t('Favorites only', 'お気に入りアーティストのみ')}{favoriteArtists.length ? '' : t(' (no favorites)', '（お気に入りなし）')}
                   </Switch>
                   <Grid gridTemplateColumns="1fr 1fr" gap="3">
-                    <Field label="Events listed">
+                    <Field label={t('Events listed', '表示するイベント数')}>
                       <select value={maxEvents} onChange={event => setMaxEvents(Number(event.target.value))} className={fieldClass}>
-                        <option value={0}>All</option>
-                        {[10, 20, 30, 50].map(value => <option key={value} value={value}>First {value}</option>)}
+                        <option value={0}>{t('All', 'すべて')}</option>
+                        {[10, 20, 30, 50].map(value => <option key={value} value={value}>{t('First ' + value, '最初の' + value + '件')}</option>)}
                       </select>
                     </Field>
-                    <Field label="Top artists">
+                    <Field label={t('Top artists', '上位アーティスト数')}>
                       <select value={topArtists} onChange={event => setTopArtists(Number(event.target.value))} className={fieldClass}>
-                        <option value={0}>None</option>
-                        {[5, 10, 20].map(value => <option key={value} value={value}>Top {value}</option>)}
+                        <option value={0}>{t('None', 'なし')}</option>
+                        {[5, 10, 20].map(value => <option key={value} value={value}>{t('Top ' + value, '上位' + value + '組')}</option>)}
                       </select>
                     </Field>
                   </Grid>
                   <Switch size="sm" minH={{ base: "11", md: "auto" }} checked={showVenues} onCheckedChange={details => setShowVenues(details.checked)}>
-                    Include top 5 venues
+                    {t('Include top 5 venues', '上位5会場を含める')}
                   </Switch>
                 </VStack>
 
                 <VStack gap="3" alignItems="stretch">
-                  <Text size="sm" fontWeight="semibold">Printer</Text>
+                  <Text size="sm" fontWeight="semibold">{t('Printer', 'プリンター')}</Text>
                   <Grid gridTemplateColumns="1fr 1fr" gap="3">
-                    <Field label="Paper">
+                    <Field label={t('Paper', '用紙幅')}>
                       <select value={paper} onChange={event => setPaper(event.target.value as keyof typeof PAPER_WIDTHS)} className={fieldClass}>
                         <option value="58">58 mm</option>
                         <option value="80">80 mm</option>
                       </select>
                     </Field>
-                    <Field label="Connection">
+                    <Field label={t('Connection', '接続方法')}>
                       <select value={connection} disabled={!!printer} onChange={event => setConnection(event.target.value as Connection)} className={fieldClass}>
                         <option value="bluetooth">Bluetooth</option>
                         <option value="usb">USB</option>
-                        <option value="serial">Serial</option>
+                        <option value="serial">{t('Serial', 'シリアル')}</option>
                       </select>
                     </Field>
                   </Grid>
                   <Button onClick={print} disabled={!receiptCanvas || !supported || progress !== null}>
-                    <Printer /> {printer ? 'Print' : 'Connect & print'}
+                    <Printer /> {printer ? t('Print', '印刷') : t('Connect & print', '接続して印刷')}
                   </Button>
                   {!supported && (
-                    <Text size="xs" color="fg.muted">This browser can't reach printers over {connection === 'usb' ? 'USB' : connection === 'serial' ? 'serial' : 'Bluetooth'}. Use Chrome or Edge, or save the image instead.</Text>
+                    <Text size="xs" color="fg.muted">{connection === 'usb'
+                      ? t("This browser can't reach printers over USB. Use Chrome or Edge, or save the image instead.", 'このブラウザーはUSBプリンターに対応していません。ChromeまたはEdgeを使うか、画像を保存してください。')
+                      : connection === 'serial'
+                        ? t("This browser can't reach printers over serial. Use Chrome or Edge, or save the image instead.", 'このブラウザーはシリアル接続のプリンターに対応していません。ChromeまたはEdgeを使うか、画像を保存してください。')
+                        : t("This browser can't reach printers over Bluetooth. Use Chrome or Edge, or save the image instead.", 'このブラウザーはBluetoothプリンターに対応していません。ChromeまたはEdgeを使うか、画像を保存してください。')}</Text>
                   )}
                   {progress !== null && (
                     <HStack gap="2">
                       <LoadingStatus compact label={printStatus} loaded={progress} total={100} />
-                      <Button size="xs" variant="ghost" onClick={() => abortRef.current?.abort()}>Cancel</Button>
+                      <Button size="xs" variant="ghost" onClick={() => abortRef.current?.abort()}>{t('Cancel', 'キャンセル')}</Button>
                     </HStack>
                   )}
                   {progress === null && printStatus && (
                     <HStack justifyContent="space-between" gap="2">
                       <Text size="xs" color="fg.muted" role="status">{printStatus}</Text>
-                      {printer && <Button size="xs" variant="ghost" onClick={disconnect}>Disconnect</Button>}
+                      {printer && <Button size="xs" variant="ghost" onClick={disconnect}>{t('Disconnect', '切断')}</Button>}
                     </HStack>
                   )}
                   {printError && <Text size="xs" color="fg.error" role="alert">{printError}</Text>}
                   <HStack gap="2">
-                    <Button flex="1" variant="outline" onClick={share} disabled={!receiptCanvas}><Share2 /> Share</Button>
-                    <Button flex="1" variant="outline" onClick={download} disabled={!receiptCanvas}><Download /> Save image</Button>
+                    <Button flex="1" variant="outline" onClick={share} disabled={!receiptCanvas}><Share2 /> {t('Share', '共有')}</Button>
+                    <Button flex="1" variant="outline" onClick={download} disabled={!receiptCanvas}><Download /> {t('Save image', '画像を保存')}</Button>
                   </HStack>
                 </VStack>
               </VStack>
 
               <VStack gap="3" alignItems="stretch" minW="0">
-                {isFetching && <LoadingStatus label="Loading events" detail={period.label} />}
-                {error && <Text color="fg.error" role="alert">{error.message}. Try again or pick another period.</Text>}
-                {futurePeriod && <Text size="sm" color="fg.muted">This period hasn't started yet.</Text>}
+                {isFetching && <LoadingStatus label={t('Loading events', 'イベントを読み込み中')} detail={period.label} />}
+                {error && <Text color="fg.error" role="alert">{t('Could not load events. Try again or pick another period.', 'イベントを読み込めませんでした。期間を変更して再試行してください。')}</Text>}
+                {futurePeriod && <Text size="sm" color="fg.muted">{t("This period hasn't started yet.", 'この期間はまだ始まっていません。')}</Text>}
                 <Box
                   bg="#f4f3f0"
                   borderRadius="sm"

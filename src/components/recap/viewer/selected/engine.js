@@ -41,13 +41,13 @@ const silenceFor = (page) => (page.marks.shut === undefined ? null : { from: tim
 
 const renderPage = (index, local, o) => {
   const page = PAGES[index];
+  sceneHeight = o.height;
   const b = beatsAt(local);
   const m = page.marks;
   const exit = page.wait ? 0 : easeIn(seg(b, page.beats - 1, page.beats - 0.45));
-  let scene = sceneFor(page).draw(b, o.locale, { m, style: o.style, exit, slot: page.id, artistMetric: o.artistMetric, attendance: o.attendance, height: o.height });
-  if (INLINE_TOP[page.id] !== undefined && sceneFor(page) !== MOMENT) scene = `<defs><clipPath id="inline-hero"><rect width="360" height="${INLINE_TOP[page.id]}"/></clipPath></defs><g clip-path="url(#inline-hero)">${scene}</g>`;
+  const scene = sceneFor(page).draw(b, o.locale, { m, style: o.style, exit, slot: page.id, artistMetric: o.artistMetric, attendance: o.attendance, height: o.height, layout: o.layout });
   const progress = clamp(local / page.duration);
-  return field(C.ink) + scene + chrome(index, progress, o.locale, o.muted);
+  return field(C.ink, o.height) + scene + chrome(index, progress, o.locale, o.muted);
 };
 
 const describePage = (index, locale, style, artistMetric, attendance) => sceneFor(PAGES[index]).say(locale, style, PAGES[index].id, artistMetric, attendance);

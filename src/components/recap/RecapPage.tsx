@@ -10,6 +10,7 @@ import { parseUserInput } from '~/shared/utils/parseUserInput';
 import { fetchJson } from '~/shared/utils/fetchJson';
 import { captureRecapPage } from './captureRecapPage';
 import { RecapLoading } from './RecapLoading';
+import { useLocale } from '~/contexts/LocaleContext';
 import './recap.css';
 
 const RECAP_YEAR = 2026;
@@ -19,8 +20,8 @@ type Locale = 'ja' | 'en';
 
 const COPY = {
   ja: {
-    brand: 'Eventernote',
-    title: `Eventernote ${RECAP_YEAR}まとめ`,
+    brand: 'イベノまとめ',
+    title: `イベノまとめ ${RECAP_YEAR}`,
     subtitle: 'EventernoteのユーザーIDを入力して、今年の現場ログを振り返る。',
     placeholder: 'Eventernote ID',
     inputLabel: 'Eventernote ユーザーID',
@@ -41,16 +42,16 @@ const COPY = {
       `${RECAP_YEAR}年 ${cutoff} まで（JST）${future > 0 ? ` · 今後の予定 ${future}件は除外` : ''}`,
     empty: (id: string) => `${id} の${RECAP_YEAR}年イベントはまだありません。`,
     futureNote: (n: number) => `今後の予定 ${n}件は開催日を過ぎてから集計されます。`,
-    iframeTitle: `Eventernote ${RECAP_YEAR}まとめ`
+    iframeTitle: `イベノまとめ ${RECAP_YEAR}`
   },
   en: {
-    brand: 'Eventernote',
-    title: `Eventernote ${RECAP_YEAR} Recap`,
+    brand: 'イベノまとめ',
+    title: `イベノまとめ ${RECAP_YEAR}`,
     subtitle: 'Enter your Eventernote user ID to look back on your year of events.',
     placeholder: 'Eventernote ID',
     inputLabel: 'Eventernote user ID',
     themeLabel: 'Theme color',
-    cta: 'Get your recap',
+    cta: 'View イベノまとめ',
     langSwitch: '日本語',
     langAria: '日本語に切り替える',
     dashboard: 'View other stats',
@@ -66,15 +67,16 @@ const COPY = {
       `${RECAP_YEAR} YTD through ${cutoff} (JST)${future > 0 ? ` · ${future} upcoming excluded` : ''}`,
     empty: (id: string) => `No ${RECAP_YEAR} events yet for ${id}.`,
     futureNote: (n: number) => `${n} upcoming ${RECAP_YEAR} registrations are excluded until their date passes.`,
-    iframeTitle: `Eventernote ${RECAP_YEAR} Recap`
+    iframeTitle: `イベノまとめ ${RECAP_YEAR}`
   }
 } as const;
 
 export function RecapPage() {
   const { userId, setUserId } = useReport();
+  const { locale, setLocale } = useLocale();
   const [draftUser, setDraftUser] = useState(userId ?? '');
   const [entered, setEntered] = useState(false);
-  const [locale, setLocale] = useState<Locale>('ja');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [theme, setTheme] = useState<string>(DEFAULT_PALETTE_ID);
   const [viewerReady, setViewerReady] = useState(false);
   const [viewerLoaded, setViewerLoaded] = useState(false);
@@ -96,8 +98,7 @@ export function RecapPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const lang = params.get('lang');
-    if (lang === 'en' || lang === 'ja') setLocale(lang);
+    setFavoritesOnly(params.get('favorites') === 'only');
     const savedTheme = (() => {
       try { return localStorage.getItem('recap-theme'); } catch { return null; }
     })();
@@ -139,8 +140,8 @@ export function RecapPage() {
   const loading = !!activeUserId && !error && !favorites.isError && (!loaded || favorites.isPending || (!previous.loaded && !previous.error));
 
   const normalized = useMemo(
-    () => (activeUserId ? normalizeRecapLog(activeUserId, events, RECAP_YEAR, getTodayJstIso(), { favorites: favoriteNames, favoritesOnly: false, excludedIds, previousEvents: previous.loaded ? previous.events : undefined }) : null),
-    [activeUserId, events, favoriteNames, previous.loaded, previous.events, excludedIds]
+    () => (activeUserId ? normalizeRecapLog(activeUserId, events, RECAP_YEAR, getTodayJstIso(), { favorites: favoriteNames, favoritesOnly, excludedIds, previousEvents: previous.loaded ? previous.events : undefined }) : null),
+    [activeUserId, events, favoriteNames, favoritesOnly, previous.loaded, previous.events, excludedIds]
   );
 
   const viewing = Boolean(loaded && !loading && !error && !favorites.isError && normalized?.elapsedCount);
@@ -152,7 +153,7 @@ export function RecapPage() {
     Boolean(activeUserId && loaded && !loading && !favorites.isError && normalized && normalized.elapsedCount > 0)
   );
 
-  useEffect(() => { setViewerReady(false); setViewerLoaded(false); }, [activeUserId]);
+  useEffect(() => { setViewerReady(false); setViewerLoaded(false); }, [activeUserId, excludedIds]);
 
   const replaceExclusions = (ids: string[]) => {
     if (!activeUserId) return;
@@ -214,7 +215,7 @@ export function RecapPage() {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [attendance.retry, venues.retry, previous.retry, activeUserId, normalized, excludedIds, setUserId]);
+  }, [attendance.retry, venues.retry, previous.retry, activeUserId, normalized, excludedIds, setUserId, setLocale]);
 
   useEffect(() => {
     if (!viewerReady || !loaded || !normalized || !iframeRef.current?.contentWindow) return;
@@ -283,7 +284,8 @@ export function RecapPage() {
       const url = new URL(window.location.href);
       if (next !== userId) url.searchParams.delete('excluded');
       url.searchParams.set('user', next);
-      url.searchParams.delete('favorites');
+      if (favoritesOnly) url.searchParams.set('favorites', 'only');
+      else url.searchParams.delete('favorites');
       window.history.replaceState({}, '', url.toString());
     }
   };
@@ -292,6 +294,7 @@ export function RecapPage() {
     setViewerReady(false);
     setViewerLoaded(false);
     setEntered(false);
+    setFavoritesOnly(false);
     setUserId('');
     setDraftUser('');
     if (typeof window !== 'undefined') {
@@ -305,8 +308,8 @@ export function RecapPage() {
 
   if (!activeUserId) {
     return (
-      <div style={{ minHeight: '100dvh', background: '#1B1B1B', color: '#FFFFFF', padding: '24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <main style={{ width: '100%', maxWidth: '420px', background: activePalette.blue, borderRadius: '16px', padding: '24px 22px 28px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <div style={{ minHeight: '100dvh', background: activePalette.blue, color: '#FFFFFF', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <main style={{ width: '100%', maxWidth: '440px', minHeight: '100dvh', background: activePalette.blue, padding: '24px 22px 28px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '18px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
             <span style={{ fontWeight: 800, fontSize: '19px', letterSpacing: '0.06em', textTransform: 'uppercase', color: '#FFFFFF' }}>
               {t.brand}
@@ -387,6 +390,10 @@ export function RecapPage() {
               aria-label={t.inputLabel}
               style={{ background: '#FFFFFF', color: '#1B1B1B', border: 0, borderRadius: '8px', padding: '12px 14px', fontSize: '16px', width: '100%' }}
             />
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '44px', fontWeight: 700, cursor: 'pointer' }}>
+              <input type="checkbox" checked={favoritesOnly} onChange={event => setFavoritesOnly(event.target.checked)} style={{ width: '20px', height: '20px', accentColor: activePalette.cyan }} />
+              {locale === 'ja' ? 'お気に入りの出演イベントのみ' : 'Favorites only'}
+            </label>
             <button
               type="submit"
               style={{ background: '#1B1B1B', color: '#FFFFFF', border: 0, borderRadius: '8px', padding: '14px 16px', minHeight: '52px', fontWeight: 800, fontSize: '18px', cursor: 'pointer' }}
@@ -403,7 +410,7 @@ export function RecapPage() {
     <div className="recap-shell" data-viewing={viewing}>
       {!viewing && <header className="recap-nav" style={{ width: '100%', maxWidth: '440px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <a href={`/?user=${encodeURIComponent(activeUserId)}`} style={{ color: activePalette.cyan, fontWeight: 700, textDecoration: 'none', fontSize: '13px' }}>
+          <a href={`/?user=${encodeURIComponent(activeUserId)}&lang=${locale}`} style={{ color: activePalette.cyan, fontWeight: 700, textDecoration: 'none', fontSize: '13px' }}>
             {t.dashboard}
           </a>
           <button
@@ -456,7 +463,7 @@ export function RecapPage() {
           )}
           {normalized.elapsedCount === 0 ? (
             <section style={{ maxWidth: '420px', textAlign: 'center', padding: '48px 16px' }}>
-              <p style={{ margin: 0, fontWeight: 700 }}>{t.empty(activeUserId)}</p>
+              <p style={{ margin: 0, fontWeight: 700 }}>{favoritesOnly ? (locale === 'ja' ? 'お気に入りの出演イベントがありません。' : 'No events featuring your favorites.') : t.empty(activeUserId)}</p>
               {excludedIds.length > 0 && <button type="button" onClick={() => replaceExclusions([])} style={{ color: activePalette.cyan, cursor: 'pointer' }}>{locale === 'ja' ? '除外したイベントを戻す' : 'Restore excluded events'}</button>}
               {normalized.futureExcludedCount > 0 && (
                 <p style={{ margin: '8px 0 0', color: activePalette.cyan, fontSize: '13px' }}>

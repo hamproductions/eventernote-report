@@ -1,13 +1,23 @@
 SCENES.gap = {
-  say: L => `${FACTS.roam.name}: ${FACTS.roam.venues} ${L === 'ja' ? '会場' : 'venues'}`,
-  draw: (b, L, { m, exit }) => {
+  say: L => `${FACTS.roam.name}: ${FACTS.roam.venues} ${L === 'ja' ? '会場' : 'venues'}. ${FACTS.roam.names.join(', ')}`,
+  draw: (b, L, { m, exit, layout }) => {
     const ja = L === 'ja';
-    const { name, venues } = FACTS.roam;
-    let out = field(C.blue);
-    out += txt(ja ? 'この人を追って巡った会場' : 'FOLLOWED ACROSS VENUES', 18, 76, 13, { f: 'ui', max: 324 });
-    out += fitted(name, 18, 86, 324, 62, [38, 32, 26, 20], { middle: true });
-    out += count(b, venues, 72, 200, 72, { from: m.items[0], land: m.land, max: 116 });
-    out += txt(ja ? '会場を巡った' : 'different venues', 144, 192, 24, { max: 200 });
-    return field(C.ink) + fade(1 - exit, out);
+    const { name, venues, names } = FACTS.roam;
+    const open = easeInOut(seg(b, 1, m.items[1]));
+    let out = field(C.ink, layout.bottom + 24);
+    out += slide(arrive(b, m.items[0], .7), 0, -170, rect(0, 48, W, 102, C.text)
+      + txt(ja ? 'この人を追って巡った会場' : 'FOLLOWED ACROSS VENUES', 18, 70, 13, { f: 'ui', fill: C.cyan, max: 324 })
+      + fitted(name, 18, 78, 324, 64, [52, 44, 36, 30, 24], {}));
+    out += rect(0, 150, W, 98, C.blue);
+    out += count(b, venues, 70, 228, 90, { from: m.items[1], land: m.land, max: 110 });
+    out += txt(ja ? '会場を巡った' : 'venues visited', 144, 216, 24, { max: 200 });
+    let middle = field(C.page, layout.bottom + 24);
+    names.forEach((name, i) => {
+      const { y, height } = layout.rows[i];
+      middle += slide(arrive(b, spread([m.items[1] - .6, m.land], names.length, i)), i % 2 ? 380 : -380, 0,
+        rect(0, y, W, height - 2, i % 2 ? C.white : C.page) + fitted(name, 18, y + 8, 324, height - 14, [28, 24, 20, 17, 14, 12], { fill: C.ink, middle: true }));
+    });
+    out += `<clipPath id="venue-opening"><rect x="0" y="248" width="360" height="${n2((layout.bottom - 248) * open)}"/></clipPath><g clip-path="url(#venue-opening)">${middle}</g>`;
+    return fade(1 - exit, out);
   }
 };

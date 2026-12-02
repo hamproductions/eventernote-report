@@ -5,7 +5,7 @@ SCENES.day = {
     const base = `${ja ? 'いちばんイベントを詰め込んだ日' : 'Your busiest day'}: ${dayText(p.date, L)}, ${p.count} ${ja ? '件のイベント' : 'events'}. ${p.place ? `${p.place}. ` : ''}${p.title || p.labels.join(', ')}`;
     return base + spokenMore(p.more, 'events', L);
   },
-  draw: (b, L, { m, exit }) => {
+  draw: (b, L, { m, exit, layout }) => {
     const ja = L === 'ja';
     const p = FACTS.peak;
     const shutter = arrive(b, 0, 0.7);
@@ -21,12 +21,12 @@ SCENES.day = {
     if (sub) out += slide(arrive(b, 1.0, 0.5), 0, -24, rect(0, 156, W, 44, C.text) + fitted(sub, 18, 160, 324, 36, [16, 14, 12], { f: 'ui', fill: C.cyan, middle: true }));
     const top = sub ? 210 : 168;
     const avail = 576 - top;
-    const items = p.title && p.suffixes ? p.suffixes : p.labels;
-    const height = avail / items.length;
-    const spineH = Math.max(0, (items.length - 1) * height) * arrive(b, m.items[0], 2.4);
+    const items = p.labels;
+    const height = layout.rows[0].height;
+    const spineH = Math.max(0, layout.rows.at(-1).y + layout.rows.at(-1).height / 2 - top - height / 2) * arrive(b, m.items[0], 2.4);
     out += rect(27, top + height / 2, 2, spineH, C.cyan);
     items.forEach((label, i) => {
-      const y = top + i * height;
+      const { y, height } = layout.rows[i];
       const at = spread(m.items, items.length, i);
       const k = arrive(b, at, 0.4);
       const cy = y + height / 2;

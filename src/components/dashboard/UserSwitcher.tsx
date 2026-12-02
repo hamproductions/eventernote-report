@@ -9,6 +9,7 @@ import { Popover } from "~/components/ui/popover";
 import { Text } from "~/components/ui/text";
 import type { RecentUser } from "~/contexts/ReportContext";
 import { parseUserInput } from "~/shared/utils/parseUserInput";
+import { useLocale } from "~/contexts/LocaleContext";
 
 export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }: {
   userId: string;
@@ -17,6 +18,7 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
   onSelect: (id: string) => void;
   onForget: (id: string) => void;
 }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
 
@@ -31,7 +33,7 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
       <Popover.Trigger asChild>
         <styled.button
           type="button"
-          aria-label={`Switch user, current: ${label}`}
+          aria-label={t(`Switch user, current: ${label}`, `ユーザーを切り替え。現在：${label}`)}
           display="inline-flex"
           alignItems="center"
           gap="1"
@@ -52,7 +54,7 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
           <Popover.Content w="80" maxW="calc(100vw - 32px)" p="2">
             <VStack gap="1" alignItems="stretch">
               {recentUsers.length > 0 && (
-                <Text size="xs" color="fg.muted" px="2" pt="1">Recent</Text>
+                <Text size="xs" color="fg.muted" px="2" pt="1">{t("Recent", "最近使ったユーザー")}</Text>
               )}
               {recentUsers.map((user) => {
                 const current = user.id === userId;
@@ -79,7 +81,7 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
                       </Box>
                     </styled.button>
                     {!current && (
-                      <IconButton size="sm" variant="ghost" aria-label={`Remove ${user.name} from recent`} onClick={() => onForget(user.id)}>
+                      <IconButton size="sm" variant="ghost" aria-label={t(`Remove ${user.name} from recent`, `${user.name}を履歴から削除`)} onClick={() => onForget(user.id)}>
                         <X />
                       </IconButton>
                     )}
@@ -96,15 +98,15 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
               >
                 <HStack gap="2">
                   <input
-                    aria-label="Another user ID or profile URL"
-                    placeholder="User ID or profile URL"
+                    aria-label={t("Another user ID or profile URL", "別のユーザーIDまたはプロフィールURL")}
+                    placeholder={t("User ID or profile URL", "ユーザーIDまたはプロフィールURL")}
                     value={input}
                     autoCapitalize="none"
                     spellCheck={false}
                     onChange={(e) => setInput(e.target.value)}
                     className={css({ flex: "1", minW: "0", h: { base: "11", md: "9" }, px: "3", borderWidth: "1px", borderColor: "border.control", borderRadius: "md", bg: "bg.default", color: "fg.default", fontSize: "sm" })}
                   />
-                  <Button type="submit" size="sm" disabled={!input.trim()}>Open</Button>
+                  <Button type="submit" size="sm" disabled={!input.trim()}>{t("Open", "開く")}</Button>
                 </HStack>
               </form>
             </VStack>

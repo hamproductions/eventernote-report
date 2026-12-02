@@ -34,7 +34,7 @@ export default defineConfig({
     strictPort: false
   },
   build: {
-    sourcemap: "hidden",
+    sourcemap: false,
     outDir: "dist",
     emptyOutDir: true
   }

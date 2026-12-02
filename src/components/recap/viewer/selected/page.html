@@ -68,14 +68,16 @@ button:disabled{cursor:wait}
 #resume[aria-pressed=true]{color:var(--recap-cyan)}
 #resume svg{width:16px;height:16px}
 #device[data-paused=true] #records{left:auto;right:10px;transform:none}
-#keepbar{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));background:#1B1B1B;z-index:2}
+#keepbar{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));background:#1B1B1B;z-index:2}
 #keepbar :is(button,a){position:static;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:10px;line-height:12px;text-decoration:none;color:#fff;border-radius:6px}
 #keepbar svg{width:18px;height:18px}
 #device[data-page=keep] #keepbar{position:relative;inset:auto;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:15px 18px;background:var(--recap-blue)}
 #device[data-page=keep] #keepbar :is(button,a){grid-column:span 2;min-height:52px;flex-direction:row;gap:8px;font-size:12px}
-#device[data-page=keep] #keepbar :is(#share,#save){grid-column:span 3;min-height:64px;font-size:16px;border-radius:0}
+#device[data-page=keep] #keepbar :is(#share,#share-x,#save){grid-column:span 2;min-height:64px;font-size:16px;border-radius:0}
 #device[data-page=keep] #share{background:var(--recap-cyan);color:#1B1B1B}
 #device[data-page=keep] #save{border:1px solid var(--recap-cyan);background:#1B1B1B;color:var(--recap-cyan)}
+#device[data-page=keep] #share-x{border:1px solid var(--recap-cyan);background:#1B1B1B;color:var(--recap-cyan);font-size:14px}
+#share-x:focus-visible{outline:2px solid var(--recap-cyan);outline-offset:-3px}
 #device[data-page=keep] #keepbar span{min-height:0}
 #device[data-page=keep] #keepbar :is(#share,#save) svg{width:24px;height:24px}
 #device[data-page=keep] #browsebar{display:none!important}
@@ -180,6 +182,7 @@ body[data-capture] #device{border-radius:0}
     <button id="next" type="button" data-direction="1"></button>
     <div id="keepbar" hidden>
       <button id="share" type="button"></button>
+      <a id="share-x" target="_blank" rel="noopener noreferrer"></a>
       <button id="save" type="button"></button>
       <button id="replay" type="button"></button>
       <a id="dashboard" target="_top"></a>

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useReport } from '../../contexts/ReportContext';
 import { useAttendedEvents } from '../../hooks/useAttendedEvents';
 import { getTodayJstIso, normalizeRecapLog, type RecapViewerEvent } from './normalizeRecapLog';
+import { matomeShareMeta } from './matomeShareMeta';
 import { DEFAULT_PALETTE_ID, RECAP_PALETTES } from './recapPalettes';
 import { useRecapArtistAttendance } from './useRecapArtistAttendance';
 import { useRecapVenues } from './useRecapVenues';
@@ -249,8 +250,9 @@ export function RecapPage() {
 
   useEffect(() => {
     if (!viewerReady || !iframeRef.current?.contentWindow) return;
-    iframeRef.current.contentWindow.postMessage({ type: 'recap:context', placesFailed: venues.failed > 0, comparisonFailed: Boolean(previous.error), excludedCount: excludedIds.length }, window.location.origin);
-  }, [viewerReady, venues.failed, previous.error, excludedIds.length]);
+    const shareUrl = matomeShareMeta({ user: activeUserId ?? undefined, lang: locale, theme, favorites: favoritesOnly ? 'only' : undefined, excluded: excludedIds.length ? excludedIds.join(',') : undefined }).url;
+    iframeRef.current.contentWindow.postMessage({ type: 'recap:context', placesFailed: venues.failed > 0, comparisonFailed: Boolean(previous.error), excludedCount: excludedIds.length, shareUrl }, window.location.origin);
+  }, [viewerReady, venues.failed, previous.error, excludedIds, activeUserId, locale, theme, favoritesOnly]);
 
   const toggleLocale = () => {
     const next: Locale = locale === 'ja' ? 'en' : 'ja';

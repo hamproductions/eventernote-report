@@ -80,10 +80,8 @@ const dataTargets = (layout, height) => {
   } else if (id === 'lineup') {
     let y = 108;
     lineupRows().forEach(row => {
-      const size = [44, 36, 28][row.rank] ?? 26;
-      const h = Math.max(...row.names.map(name => wrap(name, size, 260, 'jp').length)) * size * 1.15 + 12;
-      artist([0, y, 360, h], row.names[0]);
-      y += h;
+      artist([0, y, 360, row.height], row.names[0]);
+      y += row.height;
     });
   } else if (id === 'places') {
     placeList().all.forEach((place, i) => {

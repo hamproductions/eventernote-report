@@ -70,7 +70,7 @@ const sceneLayout = (id, locale) => {
   if (id === 'month' && facts.month) return layoutRows(facts.month.strips, 296, 240, 16, 72);
   if (id === 'venue' && facts.venue) return sessionGroups(facts.venue.chapters, 204, 232, 42);
   if (id === 'places' && facts.places) return { rows: [], bottom: 550 + Math.ceil(placeList().all.length / 2) * 36 };
-  if (id === 'lineup' && facts.lineup) return { rows: [], bottom: 108 + lineupRows().reduce((sum, row) => { const size = [44, 36, 28][row.rank] ?? 26; return sum + Math.max(...row.names.map(name => wrap(name, size, 260, 'jp').length)) * size * 1.15 + 12; }, 0) + (facts.lineupTied ? 36 : 0) };
+  if (id === 'lineup' && facts.lineup) return { rows: [], bottom: 108 + lineupRows().reduce((sum, row) => sum + row.height, 0) + (facts.lineupTied ? 36 : 0) };
   if (id === 'gap' && facts.roam) return layoutRows(facts.roam.names, 248, 324, 26, 44);
   if (id === 'busiestWeekend' && facts.busiestWeekend) {
     const cols = [facts.busiestWeekend.sat, facts.busiestWeekend.sun].map(date => layoutRows(facts.busiestWeekend.strips.filter(item => item.date === date), 250, 128, 15, 94));
@@ -79,7 +79,7 @@ const sceneLayout = (id, locale) => {
   return { rows: [], bottom: 584 };
 };
 
-const HERO_HEIGHT = { day: 200, multi: 150, weekend: 158, busiestWeekend: 250, week: 168, busiestWeek: 274, streak: 270, weekday: 336, venue: 200, gap: 248, month: 290, lineup: 136, places: 234 };
+const HERO_HEIGHT = { day: 200, multi: 150, weekend: 158, busiestWeekend: 250, week: 168, busiestWeek: 274, streak: 270, weekday: 336, venue: 200, gap: 248, month: 290, lineup: 108, places: 234 };
 const fitSceneLayout = (layout, height) => {
   if (layout.bottom >= height - 8) return layout;
   const fill = rows => {

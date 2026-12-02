@@ -1,3 +1,4 @@
+import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
 import { fetchAttendedEvents, searchEvents } from '../crawlers';
 import type { SearchedEvent } from '../crawlers';
@@ -16,6 +17,7 @@ export const eventRoutes = new Elysia({ prefix: '/events' })
     try {
       return { success: true, data: await fetchSchedule(params.userId, query.month) };
     } catch (error) {
+      reportServerError(error, 'events');
       set.status = 502;
       return { success: false, error: error instanceof Error ? error.message : 'Could not load schedule' };
     }
@@ -101,6 +103,7 @@ export const eventRoutes = new Elysia({ prefix: '/events' })
           }
         };
       } catch (error) {
+        reportServerError(error, 'events');
         console.error('❌ Error fetching events:', error);
         return {
           success: false,
@@ -158,6 +161,7 @@ export const eventRoutes = new Elysia({ prefix: '/events' })
           }
         };
       } catch (error) {
+        reportServerError(error, 'events');
         console.error('❌ Error searching events:', error);
         return {
           success: false,
@@ -197,6 +201,7 @@ export const eventRoutes = new Elysia({ prefix: '/events' })
           }
         };
       } catch (error) {
+        reportServerError(error, 'events');
         console.error('Error fetching event details:', error);
         return {
           success: false,

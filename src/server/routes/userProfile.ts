@@ -1,3 +1,4 @@
+import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
 import { fetchUserProfile } from '../crawlers/userProfile';
 import { fetchArtistsTotalEvents } from '../crawlers/artistTotalEvents';
@@ -36,6 +37,7 @@ export const userProfileRoutes = new Elysia({ prefix: '/user-profile' })
         cache.set(cacheKey, data, 6 * 60 * 60);
         return { success: true, data };
       } catch (error) {
+        reportServerError(error, 'userProfile');
         return {
           success: false,
           error: error instanceof Error ? error.message : 'Failed to fetch followers'
@@ -106,6 +108,7 @@ export const userProfileRoutes = new Elysia({ prefix: '/user-profile' })
 
         return { success: true, data: result };
       } catch (error) {
+        reportServerError(error, 'userProfile');
         console.error('❌ Error fetching user profile:', error);
         return {
           success: false,

@@ -11,6 +11,7 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
   define: {
+    "import.meta.env.VITE_APP_RELEASE": JSON.stringify(`eventernote-report@${process.env.APP_RELEASE || new Date().toISOString()}`),
     "import.meta.env.VITE_VIEWER_REVISION": JSON.stringify(createHash("sha256").update(readFileSync(join(__dirname, "public/recap-viewer.html"))).digest("hex").slice(0, 12))
   },
   plugins: [
@@ -33,6 +34,7 @@ export default defineConfig({
     strictPort: false
   },
   build: {
+    sourcemap: "hidden",
     outDir: "dist",
     emptyOutDir: true
   }

@@ -1,3 +1,4 @@
+import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
 import { cache } from '../services/cache';
 import { calculateArtistStats, calculateVenueStats, filterEventsByDateRange } from '../utils/calculations';
@@ -61,6 +62,7 @@ export const statsRoutes = new Elysia({ prefix: '/stats' })
           }
         };
       } catch (error) {
+        reportServerError(error, 'stats');
         console.error('Error calculating artist stats:', error);
         return {
           success: false,
@@ -140,6 +142,7 @@ export const statsRoutes = new Elysia({ prefix: '/stats' })
           }
         };
       } catch (error) {
+        reportServerError(error, 'stats');
         console.error('Error calculating venue stats:', error);
         return {
           success: false,

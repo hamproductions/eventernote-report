@@ -65,6 +65,12 @@ bunx panda codegen
 
 [Google の設定手順](https://developers.google.com/analytics/devguides/collection/ga4/views#disable_page_changes_based_on_browser_history_events)に従い、GA4 ウェブストリームの拡張計測で履歴変更によるページビューとその他の自動イベントを無効にしてください。アプリからページビューを送るため、二重計測と個人別 URL の自動収集を防ぐ設定が必要です。
 
+## エラー収集
+
+既存の the-sorter と同じ Sentry 互換の自己ホスト先を使います。ブラウザーは `VITE_ERROR_DSN`、サーバーは `SENTRY_DSN` を設定します。DSN は `.env.local` または配備環境に置き、Git に追加しません。`APP_RELEASE` にコミットなどの配備識別子を設定すると、ブラウザーのビルドとサーバーの実行環境を対応させられます。Docker のブラウザー設定は `--build-arg VITE_ERROR_DSN=... --build-arg APP_RELEASE=...`、サーバー設定は実行時の環境変数で渡します。
+
+ページ描画前のブラウザー初期化、未処理の例外・Promise 拒否、ストーリー iframe、API の処理失敗を収集します。`app=eventernote-report` と `surface` タグで既存アプリと区別します。セッション、リプレイ、トランザクション、操作履歴は送りません。リクエスト、ユーザー情報、追加コンテキスト、URL のクエリーを除去します。開発環境と localhost は対象外、サーバーは `DO_NOT_TRACK=1` でも無効です。
+
 ## Development
 
 ```bash

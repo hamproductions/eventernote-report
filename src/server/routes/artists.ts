@@ -1,3 +1,4 @@
+import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
 import { parseHTML } from 'linkedom';
 import { fetchRegisteredEvents } from '../crawlers/attendedEvents';
@@ -23,6 +24,7 @@ export const artistRoutes = new Elysia({ prefix: '/artists' })
       const events = await fetchRegisteredEvents(params.userId, query.startDate, query.endDate);
       return { success: true, data: events.map(event => ({ href: event.href, date: event.date.slice(0, 10) })) };
     } catch (error) {
+      reportServerError(error, 'artists');
       return { success: false, error: error instanceof Error ? error.message : 'Attendance list failed' };
     }
   }, {
@@ -47,6 +49,7 @@ export const artistRoutes = new Elysia({ prefix: '/artists' })
         .filter(artist => artist.name && /^\/actors\/[^/]+\/\d+$/.test(artist.href));
       return { success: true, data: artists };
     } catch (error) {
+      reportServerError(error, 'artists');
       return { success: false, error: error instanceof Error ? error.message : 'Artist search failed' };
     }
   }, { query: t.Object({ q: t.String() }) })
@@ -56,6 +59,7 @@ export const artistRoutes = new Elysia({ prefix: '/artists' })
       const data = { href, ...await fetchArtistCatalog(href, query.startDate, query.endDate) };
       return { success: true, data };
     } catch (error) {
+      reportServerError(error, 'artists');
       return { success: false, error: error instanceof Error ? error.message : 'Artist lookup failed' };
     }
   }, { query: t.Object({ href: t.String(), startDate: t.Optional(t.String()), endDate: t.Optional(t.String()) }) });

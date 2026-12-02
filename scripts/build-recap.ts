@@ -18,7 +18,8 @@ const constants = {
 };
 const head = Object.entries(constants).map(([key, value]) => `const ${key}=${JSON.stringify(value)};`).join('\n');
 const body = (await Promise.all(modules.map(read))).join('\n');
-const script = `${head}
+const script = `${await read('errors.js')}
+${head}
 let booted = false;
 window.addEventListener('message', (event) => {
   if (booted || event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'recap:init') return;

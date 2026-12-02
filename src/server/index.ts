@@ -7,6 +7,7 @@ import { connect } from 'elysia-connect-middleware';
 import { renderPage } from 'vike/server';
 import { eventRoutes, statsRoutes, healthRoute, favoriteArtistsRoutes, userProfileRoutes, artistRoutes, placeRoutes } from './routes';
 import { rateLimit } from './services/rateLimit';
+import { reportServerError } from './services/errorReporting';
 
 const PORT = process.env.PORT || 3002;
 const isProduction = process.env.NODE_ENV === 'production';
@@ -35,6 +36,9 @@ if (!isProduction) {
 }
 
 app
+  .onError({ as: 'global' }, ({ code, error }) => {
+    if (code !== 'NOT_FOUND' && code !== 'VALIDATION' && code !== 'PARSE') reportServerError(error, 'request');
+  })
   // Middleware
   .use(logger())
   .use(cors({ credentials: true }))

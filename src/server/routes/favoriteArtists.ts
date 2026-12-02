@@ -1,3 +1,4 @@
+import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
 import { fetchFavoriteArtists } from '../crawlers/favoriteArtists';
 import { cache } from '../services/cache';
@@ -30,6 +31,7 @@ export const favoriteArtistsRoutes = new Elysia({ prefix: '/favorite-artists' })
           data: artists
         };
       } catch (error) {
+        reportServerError(error, 'favoriteArtists');
         console.error('❌ Error in favorite artists route:', error);
         return {
           success: false,

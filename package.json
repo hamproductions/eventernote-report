@@ -29,6 +29,8 @@
     "@elysiajs/static": "^1.4.4",
     "@pandacss/dev": "^1.4.2",
     "@park-ui/panda-preset": "^0.43.1",
+    "@sentry/browser": "8.54.0",
+    "@sentry/bun": "8.54.0",
     "@tanstack/react-query": "^5.90.3",
     "@tanstack/react-query-persist-client": "^5.90.3",
     "cal-heatmap": "^4.2.4",

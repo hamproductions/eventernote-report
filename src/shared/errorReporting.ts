@@ -1,19 +1,19 @@
 import type { ErrorEvent } from '@sentry/browser';
 
 const cleanText = (value: string) => value
-  .replace(/(?:https?|file):\/\/[^\s<>"')]+|(?:\/|\b[A-Za-z]:(?:\\|\/(?!\/))|\\\\)[^\s<>"')]+/g, text => {
-    if (!/^https?:\/\//.test(text)) return `[local]/${text.split(/[\\/]/).at(-1)?.replace(/[?#].*/, '')}`;
+  .replace(/https?:\/\/[^\s<>"')]+|(?:file:\/\/|\/|\b[A-Za-z]:(?:\\|\/(?!\/))|\\\\)[^\r\n<>"')]+/gi, text => {
+    if (!/^https?:\/\//i.test(text)) return '[local]';
     try {
       const url = new URL(text);
       url.username = ''; url.password = ''; url.search = ''; url.hash = '';
-      url.pathname = url.pathname.replace(/\/(users?|user-profile|registrations)\/[^/]+/g, '/$1/[redacted]');
+      url.pathname = url.pathname.replace(/\/(users?|user-profile|registrations)\/[^/]+/gi, '/$1/[redacted]');
       return url.href;
     } catch { return '[url]'; }
   })
   .replace(/\b(?:Bearer\s+)[\w.-]+/gi, 'Bearer [redacted]')
   .slice(0, 4096);
 
-const cleanFramePath = (value: string) => /^(?:\/|[A-Za-z]:[\\/]|file:)/.test(value)
+const cleanFramePath = (value: string) => /^(?:\/|[A-Za-z]:[\\/]|file:)/i.test(value)
   ? `[local]/${value.split(/[\\/]/).at(-1)?.replace(/[?#].*/, '')}`
   : cleanText(value);
 

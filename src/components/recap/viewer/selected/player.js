@@ -66,7 +66,8 @@ const syncControls = () => {
   resumeBtn.innerHTML = isPaused
     ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
-  for (const id of ['share', 'share-x', 'save', 'replay', 'about']) iconLabel(id, id === 'share-x' ? (state.locale === 'ja' ? 'Xに投稿' : 'Post on X') : t[id]);
+  for (const id of ['share', 'share-x', 'save', 'replay', 'about']) iconLabel(id, id === 'share-x' ? (state.locale === 'ja' ? 'Xに投稿' : 'Post') : t[id]);
+  $('#share-x').setAttribute('aria-label', state.locale === 'ja' ? 'Xに投稿' : 'Post on X');
   label('#close', t.close);
   label('#picker-close', t.close);
   $('#locale').setAttribute('aria-label', t.switch);

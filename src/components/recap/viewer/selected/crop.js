@@ -1,5 +1,6 @@
 const CROP = { image: null, blob: null, url: '', name: '', box: null, view: null, drag: null, bound: false, session: 0 };
 const cropSize = () => {
+  if (!CROP.box.x && !CROP.box.y && CROP.box.w === CROP.image.width && CROP.box.h === CROP.image.height) return { width: CROP.image.width, height: CROP.image.height };
   const { w, h } = CROP.box, scale = Math.min(1080 / w, 16000 / h, Math.sqrt(16000000 / (w * h)));
   return { width: Math.max(1, Math.floor(w * scale)), height: Math.max(1, Math.floor(h * scale)) };
 };

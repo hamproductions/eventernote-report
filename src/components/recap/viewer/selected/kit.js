@@ -1,4 +1,6 @@
 const C = { ink: '#1B1B1B', text: '#333333', muted: '#666666', blue: '#007AFF', cyan: '#49AFCD', cyanLight: '#5BC0DE', cyanDeep: '#2F96B4', page: '#EFEFF4', white: '#FFFFFF' };
+const CHROME = { inset: 12, center: 30, actions: { resume: 240, locale: 288, mute: 336 } };
+const chromeSegmentWidth = () => (W - CHROME.inset * 2 - 3 * (PAGES.length - 1)) / PAGES.length;
 
 const faceOf = (s) => (/^[\x20-\x7e]*$/.test(s) ? 'num' : 'jp');
 
@@ -24,19 +26,21 @@ const count = (b, value, cx, y, size, o) => {
 };
 
 const chrome = (index, progress, locale, muted) => {
-  const width = (W - 20 - 3 * (PAGES.length - 1)) / PAGES.length;
+  const width = chromeSegmentWidth();
   let out = rect(0, 0, W, 48, C.ink);
   for (let i = 0; i < PAGES.length; i++) {
-    const x = 10 + i * (width + 3);
+    const x = CHROME.inset + i * (width + 3);
     out += rect(x, 8, width, 4, C.white, 'opacity="0.3"') + rect(x, 8, width * (i < index ? 1 : i === index ? clamp(progress) : 0), 4, C.white);
   }
-  out += txt(`${FACTS.handle} ${FACTS.year}`.trim(), 12, 34, 12, { f: 'ui', max: FACTS.favoritesOnly ? 118 : 196 });
+  const title = `${FACTS.handle} ${FACTS.year}`.trim();
+  out += txt(title, CHROME.inset, CHROME.center + inkBaselineOffset(title, 12, 'ui'), 12, { f: 'ui', max: FACTS.favoritesOnly ? 118 : 196 });
   if (FACTS.favoritesOnly) {
     const badge = locale === 'ja' ? 'お気に入り' : 'FAVORITES';
     out += rect(134, 20, 74, 18, C.cyan) + txt(badge, 171, 33, 11, { f: 'ui', fill: C.ink, anchor: 'middle', max: 68 });
   }
-  out += txt(locale === 'ja' ? 'EN' : '日本語', 284, 34, 12, { f: 'ui', anchor: 'middle' });
-  out += group('translate(320 20)', path('M0 6h4l6-5v16l-6-5H0z', C.white) + (muted
+  const language = locale === 'ja' ? 'EN' : '日本語';
+  out += txt(language, CHROME.actions.locale, CHROME.center + inkBaselineOffset(language, 12, 'ui'), 12, { f: 'ui', anchor: 'middle' });
+  out += group(`translate(${CHROME.actions.mute - 12} ${CHROME.center - 9})`, path('M0 6h4l6-5v16l-6-5H0z', C.white) + (muted
     ? path('M14 5l8 8M22 5l-8 8', 'none', `stroke="${C.white}" stroke-width="2.2"`)
     : path('M14 4q5 5 0 10M18 1q9 8 0 16', 'none', `stroke="${C.white}" stroke-width="2.2"`)));
   return out;

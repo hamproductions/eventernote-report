@@ -63,8 +63,8 @@ const syncChromeTargets = () => {
   if (actions.parentElement !== parent) parent.insertBefore(actions, before);
   actions.style.top = '';
   actions.style.bottom = final ? '' : '0';
-  for (const [id, x] of Object.entries({ resume: 234, locale: 284, mute: 332 })) {
+  for (const [id, x] of Object.entries(CHROME.actions)) {
     const button = $(`#${id}`);
-    Object.assign(button.style, { left: `${matrix.e + x * matrix.a - box.left - 22}px`, right: 'auto', top: `${matrix.f + 29 * matrix.d - box.top - 22}px`, width: '44px' });
+    Object.assign(button.style, { left: `${matrix.e + x * matrix.a - box.left - 22}px`, right: 'auto', top: `${matrix.f + CHROME.center * matrix.d - box.top - 22}px`, width: '44px' });
   }
 };

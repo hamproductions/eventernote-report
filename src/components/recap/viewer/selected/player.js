@@ -6,7 +6,7 @@ const remember = (key, value) => {
   try { localStorage.setItem(key, value); } catch { return; }
 };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const state = { page: 0, local: 0, elapsed: 0, timerBase: 0, browsing: false, scrollFrom: 0, scrollAt: 0, locale: 'ja', theme: 'eventernote', style: DEFAULT_STYLE, artistMetric: 'count', attendance: null, muted: stored('recap-muted') === 'true', started: false, ready: false, paused: reducedMotion.matches, userPaused: false, last: 0, holding: false, sheet: false, about: false, picker: false, metricOnly: false, base: 0, key: '' };
+const state = { page: 0, local: 0, elapsed: 0, timerBase: 0, browsing: false, scrollFrom: 0, scrollAt: 0, locale: 'ja', theme: 'eventernote', style: DEFAULT_STYLE, artistMetric: 'count', ticketColumnMetric: 'venues', ticketTotalMetric: 'events', attendance: null, muted: stored('recap-muted') === 'true', started: false, ready: false, paused: reducedMotion.matches, userPaused: false, last: 0, holding: false, sheet: false, about: false, picker: false, metricOnly: false, base: 0, key: '' };
 const $ = (selector) => document.querySelector(selector);
 
 const UI = {
@@ -92,8 +92,8 @@ const render = () => {
   const detailHeight = (current().id === 'style' ? 60 : tiedGroups().length > 0 ? 56 : 0) * W / svg.clientWidth;
   const height = current().id === 'keep' ? 58 + KEEP.h * .9444 : responsive || current().id === 'artist' ? Math.max(560, available - detailHeight) : layout.bottom + 8;
   const progress = $('#chrome-stage').children[state.page * 2 + 2];
-  if (progress) progress.setAttribute('width', (W - 20 - 3 * (PAGES.length - 1)) / PAGES.length * clamp(state.elapsed / storyDuration()));
-  const key = `${height}|${state.page}|${frame}|${state.locale}|${state.theme}|${state.style}|${state.artistMetric}|${JSON.stringify(state.attendance)}|${state.muted}`;
+  if (progress) progress.setAttribute('width', chromeSegmentWidth() * clamp(state.elapsed / storyDuration()));
+  const key = `${height}|${state.page}|${frame}|${state.locale}|${state.theme}|${state.style}|${state.artistMetric}|${state.ticketColumnMetric}|${state.ticketTotalMetric}|${JSON.stringify(state.attendance)}|${state.muted}`;
   if (key === state.key) return;
   state.key = key;
   svg.setAttribute('viewBox', `0 0 360 ${height}`);
@@ -146,12 +146,17 @@ const openPicker = (open, metricOnly = false) => {
   pauseModal(open);
   state.picker = open;
   const dialog = $('#picker');
-  dialog.dataset.metric = String(state.metricOnly);
+  dialog.dataset.metric = String(Boolean(state.metricOnly));
   dialog.hidden = !open;
   setModalInert(open ? dialog : null);
   if (open) {
     const L = state.locale;
-    $('#picker-title').textContent = state.metricOnly ? (L === 'ja' ? 'ランキングの並び順' : 'Rank artists by') : UI[L].pickerTitle;
+    const titles = {
+      artist: L === 'ja' ? '出演者ランキングの集計方法' : 'Rank artists by',
+      column: L === 'ja' ? '右側のランキング指標' : 'Choose the right ranking',
+      total: L === 'ja' ? '合計欄の指標' : 'Choose the ticket total'
+    };
+    $('#picker-title').textContent = state.metricOnly ? titles[state.metricOnly] : UI[L].pickerTitle;
     syncMetricPicker();
     const list = $('#picker-list');
     list.hidden = state.metricOnly;
@@ -175,16 +180,16 @@ const openPicker = (open, metricOnly = false) => {
       li.append(btn);
       return li;
     }));
-    const active = state.metricOnly ? $(`#metric-${state.artistMetric}`) : list.querySelector('button[aria-pressed="true"]') || $('#picker-close');
+    const active = state.metricOnly ? $('#metric-bar').querySelector('button[aria-pressed="true"]') || $('#picker-close') : list.querySelector('button[aria-pressed="true"]') || $('#picker-close');
     active.focus();
-  } else $(state.metricOnly ? '#metric-edit' : '#change').focus();
+  } else $(({ artist: '#metric-edit', column: '#column-edit', total: '#total-edit' })[state.metricOnly] ?? '#change').focus();
   rebase();
 };
 
 const keepsakeBlob = async () => {
   const ticket = current().id === 'keep';
   const height = ticket ? 1350 : 1920;
-  const document = ticket ? keepsakeDocument(state.locale, state.style, state.artistMetric, state.attendance) : `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 360 640">${renderPage(state.page, settledTime(), { locale: state.locale, muted: true, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height: 640, layout: sceneLayout(current().id, state.locale) })}</svg>`;
+  const document = ticket ? keepsakeDocument(state.locale, state.style, state.artistMetric, state.attendance, state.ticketColumnMetric, state.ticketTotalMetric) : `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 360 640">${renderPage(state.page, settledTime(), { locale: state.locale, muted: true, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height: 640, layout: sceneLayout(current().id, state.locale) })}</svg>`;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(document)}`;
   await image.decode();
@@ -308,18 +313,22 @@ const tick = (now) => {
 
 bindZone($('#prev'));
 bindZone($('#next'));
-$('#metric-edit').addEventListener('click', () => openPicker(true, true));
+$('#metric-edit').addEventListener('click', () => openPicker(true, 'artist'));
+$('#column-edit').addEventListener('click', () => openPicker(true, 'column'));
+$('#total-edit').addEventListener('click', () => openPicker(true, 'total'));
 window.addEventListener('resize', () => { state.key = ''; render(); });
 $('#about').addEventListener('click', () => openAbout(true));
 $('#about-close').addEventListener('click', () => openAbout(false));
 $('#change').addEventListener('click', () => openPicker(true));
 $('#picker-close').addEventListener('click', () => openPicker(false));
-$('#metric-count').addEventListener('click', () => {
-  state.artistMetric = 'count';
-  openPicker(false);
-});
-$('#metric-rate').addEventListener('click', () => {
-  state.artistMetric = 'rate';
+$('#metric-bar').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-metric-value]');
+  if (!button || button.disabled) return;
+  const metric = button.dataset.metricValue;
+  if (state.metricOnly === 'artist') state.artistMetric = metric;
+  else if (state.metricOnly === 'column') state.ticketColumnMetric = metric;
+  else if (state.metricOnly === 'total') state.ticketTotalMetric = metric;
+  state.key = '';
   openPicker(false);
 });
 $('#locale').addEventListener('click', () => {
@@ -404,6 +413,16 @@ window.setTheme = (theme) => {
 window.setArtistMetric = (metric) => {
   state.artistMetric = metric === 'rate' ? 'rate' : 'count';
   if (state.picker) syncMetricPicker();
+  render();
+};
+window.setTicketColumnMetric = (metric) => {
+  state.ticketColumnMetric = metric === 'prefectures' && FACTS.places?.prefectures.length ? 'prefectures' : 'venues';
+  state.key = '';
+  render();
+};
+window.setTicketTotalMetric = (metric) => {
+  state.ticketTotalMetric = metric in ticketTotalMetrics() ? metric : 'events';
+  state.key = '';
   render();
 };
 window.addEventListener('message', (event) => {

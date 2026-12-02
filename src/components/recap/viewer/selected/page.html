@@ -23,7 +23,8 @@ button:disabled{cursor:wait}
 #device[data-page=keep] #next{display:none}
 #story{position:absolute;inset:0 0 calc(64px + env(safe-area-inset-bottom,0px));overflow:hidden;background:#1B1B1B}
 #stage{height:100%}
-#device[data-page=keep] #story{bottom:0}
+#device[data-page=keep] #story{bottom:0;background:var(--recap-blue)}
+#device[data-page=keep]{background:var(--recap-blue)}
 #story{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--recap-cyan) #1B1B1B;z-index:1}
 #stage{width:100%;height:auto;display:block}
 #chrome-stage{position:sticky;top:0;z-index:3;display:block;width:100%;height:auto;aspect-ratio:360/48;margin-bottom:-13.333333%;pointer-events:none}
@@ -54,10 +55,10 @@ button:disabled{cursor:wait}
 #browsebar #back-top{width:56px;flex-shrink:0;font-size:24px;padding:0;border-left:1px solid #1B1B1B}
 #venue-rail{position:absolute;right:0;width:25%;z-index:2;pointer-events:none;background:var(--recap-blue)}
 #scene-heading{position:sticky;display:block;width:100%;z-index:2;pointer-events:none}
-#metric-edit,#change{width:44px;height:44px;z-index:2;display:grid;place-items:center;color:#1B1B1B}
-#metric-edit svg,#change svg{width:12px;height:12px}
-#metric-edit:focus-visible,#metric-edit:not(:disabled):hover,#change:focus-visible,#change:not(:disabled):hover{outline:none;box-shadow:none}
-#metric-edit:focus-visible svg,#change:focus-visible svg{outline:2px solid #1B1B1B;outline-offset:3px}
+#metric-edit,#column-edit,#total-edit,#change{width:44px;height:44px;z-index:2;display:grid;place-items:center;color:#1B1B1B}
+#metric-edit svg,#column-edit svg,#total-edit svg,#change svg{width:12px;height:12px}
+#metric-edit:focus-visible,#metric-edit:not(:disabled):hover,#column-edit:focus-visible,#column-edit:not(:disabled):hover,#total-edit:focus-visible,#total-edit:not(:disabled):hover,#change:focus-visible,#change:not(:disabled):hover{outline:none;box-shadow:none}
+#metric-edit:focus-visible svg,#column-edit:focus-visible svg,#total-edit:focus-visible svg,#change:focus-visible svg{outline:2px solid #1B1B1B;outline-offset:3px}
 #locale,#mute{top:calc(4.4% - 22px);width:42px;height:44px}
 #locale{left:calc(80% - 23px)}
 #mute{right:0}
@@ -70,14 +71,14 @@ button:disabled{cursor:wait}
 #keepbar{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));background:#1B1B1B;z-index:2}
 #keepbar :is(button,a){position:static;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:10px;line-height:12px;text-decoration:none;color:#fff;border-radius:6px}
 #keepbar svg{width:18px;height:18px}
-#device[data-page=keep] #keepbar{position:relative;inset:auto;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:15px 18px;background:#1B1B1B}
+#device[data-page=keep] #keepbar{position:relative;inset:auto;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:15px 18px;background:var(--recap-blue)}
 #device[data-page=keep] #keepbar :is(button,a){grid-column:span 2;min-height:52px;flex-direction:row;gap:8px;font-size:12px}
 #device[data-page=keep] #keepbar :is(#share,#save){grid-column:span 3;min-height:64px;font-size:16px;border-radius:0}
 #device[data-page=keep] #share{background:var(--recap-cyan);color:#1B1B1B}
-#device[data-page=keep] #save{border:1px solid var(--recap-cyan);color:var(--recap-cyan)}
+#device[data-page=keep] #save{border:1px solid var(--recap-cyan);background:#1B1B1B;color:var(--recap-cyan)}
 #device[data-page=keep] #keepbar span{min-height:0}
 #device[data-page=keep] #keepbar :is(#share,#save) svg{width:24px;height:24px}
-#device[data-page=keep] #browsebar{margin:0 18px;background:#1B1B1B;color:var(--recap-cyan);border-top:1px solid #333333}
+#device[data-page=keep] #browsebar{display:none!important}
 #device[data-page=keep] #browsebar button{height:48px;padding:0;font-size:13px}
 #device[data-page=keep] #browsebar #ties{text-decoration:underline;text-underline-offset:4px}
 #keepbar span{min-height:24px;display:flex;align-items:center;text-align:center}
@@ -185,6 +186,8 @@ body[data-capture] #device{border-radius:0}
       <button id="about" type="button"></button>
     </div>
     <button id="metric-edit" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button>
+    <button id="column-edit" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button>
+    <button id="total-edit" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button>
     <button id="change" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-4-4L4 16z"/></svg></button>
     <button id="records" type="button" hidden></button>
     <div id="chart-tooltip" role="tooltip" hidden></div>
@@ -207,10 +210,7 @@ body[data-capture] #device{border-radius:0}
     <div id="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title" hidden>
       <h2 id="picker-title"></h2>
       <button id="picker-close" type="button"></button>
-      <div id="metric-bar" role="group" hidden>
-        <button id="metric-count" type="button"></button>
-        <button id="metric-rate" type="button"></button>
-      </div>
+      <div id="metric-bar" role="group" hidden></div>
       <p id="metric-status" role="status" hidden></p>
       <ul id="picker-list"></ul>
     </div>

@@ -120,10 +120,20 @@ const ticketTargets = () => {
   const extra = height - KEEP.h;
   const rowHeight = 43 + extra / 5;
   const rate = state.artistMetric === 'rate' && state.attendance?.rows?.length;
-  const artists = rate ? rateRanking(state.attendance) : FACTS.favorites.length ? FACTS.top.favArtists : FACTS.top.artists;
+  const columns = ticketColumns(state.locale, state.artistMetric, state.attendance, state.ticketColumnMetric);
   const targets = [];
-  [artists.rows, FACTS.top.venues.rows].forEach((rows, c) => rows.forEach((row, i) => targets.push({ box: [16 + c * 170, 104 + i * rowHeight, 158, rowHeight], selection: rate && !c ? { title: row.name, artist: row.name, status: 'attended' } : { title: row.name, ids: c ? row.ids : recordIds(artistRecords(row.name)) } })));
-  targets.push({ box: [16, 348 + extra, 158, 98], selection: { title: FACTS.year, ids: recordIds(GEO_ROWS) } });
+  columns.forEach((column, c) => {
+    const x = columns.length > 1 ? 16 + c * 170 : 16;
+    const width = columns.length > 1 ? 158 : 328;
+    column.rows.forEach((row, i) => targets.push({
+      box: [x, 104 + i * rowHeight, width, rowHeight],
+      selection: column.isArtist && rate
+        ? { title: row.name, artist: row.name, status: 'attended' }
+        : { title: row.name, ids: column.isArtist ? row.ids ?? recordIds(artistRecords(row.name)) : row.ids }
+    }));
+  });
+  const total = ticketTotalMetrics()[state.ticketTotalMetric] ?? ticketTotalMetrics().events;
+  targets.push({ box: [16, 348 + extra, 158, 98], selection: { title: `${total.title[state.locale]} · ${total.value} ${total.unit[state.locale]}`, ids: total.ids } });
   targets.push({ box: [184, 354 + extra, 158, 88], selection: { title: STYLES[state.style][state.locale].label, ...(state.style === 'type' ? { action: 'traits' } : {}), ids: state.style === 'type' ? recordIds(traitRecords(STANDOUT.id)) : FACTS.records[({ hops: 'weekend', roam: 'gap' })[state.style] ?? state.style] ?? recordIds(GEO_ROWS) } });
   return targets;
 };

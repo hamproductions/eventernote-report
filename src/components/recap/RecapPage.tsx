@@ -477,7 +477,7 @@ export function RecapPage() {
               <iframe
                 key={`${activeUserId}:${excludedIds.join(",")}`}
                 ref={iframeRef}
-                src="/recap-viewer.html"
+                src={`/recap-viewer.html?v=${import.meta.env.VITE_VIEWER_REVISION}`}
                 title={t.iframeTitle}
                 className="recap-viewer"
               />

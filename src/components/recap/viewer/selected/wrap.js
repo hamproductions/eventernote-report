@@ -1,4 +1,24 @@
 const NO_START = /^[、。，．・：；」』）】〉》〜～！？ー)]/u;
+const inkContext = document.createElement('canvas').getContext('2d');
+
+const inkMetrics = (text, size, font) => {
+  const { family, weight } = FONTS[font];
+  inkContext.font = `${weight} ${size}px ${family}`;
+  const metrics = inkContext.measureText(String(text));
+  return { ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent };
+};
+
+const inkBlockCenter = (lines, size, step, font) => {
+  const bounds = lines.map((line) => inkMetrics(line, size, font));
+  const top = Math.min(...bounds.map(({ ascent }, i) => i * step - ascent));
+  const bottom = Math.max(...bounds.map(({ descent }, i) => i * step + descent));
+  return (top + bottom) / 2;
+};
+
+const inkBaselineOffset = (text, size, font) => {
+  const { ascent, descent } = inkMetrics(text, size, font);
+  return (ascent - descent) / 2;
+};
 
 const wrap = (s, size, width, f = 'ui') => {
   const lines = [''];

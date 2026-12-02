@@ -4,10 +4,15 @@ import vike from "vike/plugin";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { join } from "path";
 import { fileURLToPath } from "url";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
+  define: {
+    "import.meta.env.VITE_VIEWER_REVISION": JSON.stringify(createHash("sha256").update(readFileSync(join(__dirname, "public/recap-viewer.html"))).digest("hex").slice(0, 12))
+  },
   plugins: [
     tsconfigPaths(),
     react({

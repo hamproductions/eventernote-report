@@ -16,7 +16,7 @@ const app = new Elysia();
 const redirectMatome = ({ request }: { request: Request }) => {
   const url = new URL(request.url);
   url.pathname = '/eventernote-matome';
-  return Response.redirect(url, 308);
+  return new Response(null, { status: 308, headers: { Location: `${url.pathname}${url.search}` } });
 };
 
 // Setup Vike dev middleware in development

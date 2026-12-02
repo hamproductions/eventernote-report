@@ -59,11 +59,13 @@ bunx panda codegen
 
 ## アクセス解析
 
-ビルド前に、既存の GA4 ウェブストリームの測定 ID を `VITE_GA4_MEASUREMENT_ID` に設定してください。未設定時、開発環境、ブラウザーの Do Not Track 有効時は送信しません。Docker では `--build-arg VITE_GA4_MEASUREMENT_ID=...` で渡します。
+GTM を使う場合は、ビルド前に `VITE_GTM_CONTAINER_ID` を設定してください。Docker では `--build-arg VITE_GTM_CONTAINER_ID=...` で渡します。コンテナーを一度だけ読み込み、ページビューと自動イベントは公開済みコンテナーの設定に従います。アプリから手動ページビューを重ねて送りません。計測先の変更は GTM 側で反映してください。
 
-ページビューの URL は `/` または `/eventernote-matome` のみです。クエリー、フラグメント、アカウント名、個人別のページタイトルは送りません。外部参照元はオリジンのみを送ります。同じページでアカウント、言語、フィルターを変更してもページビューは増えません。
+GTM を使わず GA4 を直接読み込む場合は、ウェブストリームの測定 ID を `VITE_GA4_MEASUREMENT_ID` に設定してください。Docker では `--build-arg VITE_GA4_MEASUREMENT_ID=...` で渡します。開発環境、ブラウザーの Do Not Track 有効時、設定がない場合は、どちらのタグも読み込みません。
 
-[Google の設定手順](https://developers.google.com/analytics/devguides/collection/ga4/views#disable_page_changes_based_on_browser_history_events)に従い、GA4 ウェブストリームの拡張計測で履歴変更によるページビューとその他の自動イベントを無効にしてください。アプリからページビューを送るため、二重計測と個人別 URL の自動収集を防ぐ設定が必要です。
+アプリから渡すページ URL は `/` または `/eventernote-matome` のみで、クエリー、フラグメント、アカウント名、個人別のページタイトルを除きます。外部参照元はオリジンのみです。GTM 側で追加する自動イベントやタグの送信内容は、公開前にコンテナーで確認してください。GA4 直接読み込みでは、同じページのアカウント、言語、フィルター変更を重複計測しません。
+
+GA4 直接読み込みでは、[Google の設定手順](https://developers.google.com/analytics/devguides/collection/ga4/views#disable_page_changes_based_on_browser_history_events)に従い、ウェブストリームの拡張計測で履歴変更によるページビューとその他の自動イベントを無効にしてください。アプリの手動送信との二重計測を防ぎます。
 
 ## エラー収集
 

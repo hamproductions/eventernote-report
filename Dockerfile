@@ -12,6 +12,7 @@ COPY . .
 # Install and build both frontend and server
 RUN bun install --frozen-lockfile
 ARG VITE_GA4_MEASUREMENT_ID
+ARG VITE_GTM_CONTAINER_ID
 ARG VITE_ERROR_DSN
 ARG APP_RELEASE
 RUN bun run build:ssr

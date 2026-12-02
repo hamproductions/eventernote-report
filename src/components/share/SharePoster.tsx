@@ -204,7 +204,10 @@ export function SharePoster({ data, theme, posterRef }: { data: PosterData; them
         </VStack>
         <VStack gap="2px" alignItems="flex-end" pb="22px" minW="0" maxW="360px">
           <Box fontSize="34px" fontWeight="800" textAlign="right" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" maxW="full">{data.name}</Box>
-          <Box fontSize="20px" textAlign="right" style={{ color: c.muted }}>{t(`${data.venues} venues · ${data.artists} artists`, `会場 ${data.venues}か所 · アーティスト ${data.artists}組`)}</Box>
+          <Box fontSize="20px" textAlign="right" style={{ color: c.muted }}>
+            <Box as="span" display="block" whiteSpace="nowrap">{t(`${data.venues} venues`, `会場 ${data.venues}か所`)}</Box>
+            <Box as="span" display="block" whiteSpace="nowrap">{t(`${data.artists} artists`, `アーティスト ${data.artists}組`)}</Box>
+          </Box>
         </VStack>
       </HStack>
 

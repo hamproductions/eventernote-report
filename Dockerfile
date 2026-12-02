@@ -11,6 +11,7 @@ COPY . .
 
 # Install and build both frontend and server
 RUN bun install --frozen-lockfile
+ARG VITE_GA4_MEASUREMENT_ID
 RUN bun run build:ssr
 RUN bun build src/server/index.ts --outfile=./build/server --compile --minify-whitespace --target=bun && \
     chmod +x ./build/server

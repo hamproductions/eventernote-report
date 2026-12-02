@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReportProvider } from "../contexts/ReportContext";
 import { ColorModeProvider } from "../contexts/ColorModeContext";
 import { LocaleProvider } from "../contexts/LocaleContext";
+import { Analytics } from "../components/Analytics";
 import { Box } from "styled-system/jsx";
 import type { ReactNode } from "react";
 import "~/index.css";
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
 export function Wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
+      <Analytics />
       <ColorModeProvider>
         <LocaleProvider>
           <ReportProvider>

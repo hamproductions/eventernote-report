@@ -176,7 +176,7 @@ const openPicker = (open, metricOnly = false) => {
       btn.addEventListener('click', () => {
         state.style = key;
         openPicker(false);
-        $('#status').textContent = factSentence(state.locale, state.style);
+        $('#status').textContent = '';
       });
       li.append(btn);
       return li;
@@ -189,8 +189,8 @@ const openPicker = (open, metricOnly = false) => {
 
 const keepsakeBlob = async () => {
   const ticket = current().id === 'keep';
-  const height = ticket ? 1350 : 1920;
-  const document = ticket ? keepsakeDocument(state.locale, state.style, state.artistMetric, state.attendance, state.ticketColumnMetric, state.ticketTotalMetric) : `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 360 640">${renderPage(state.page, settledTime(), { locale: state.locale, muted: true, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height: 640, layout: sceneLayout(current().id, state.locale) })}</svg>`;
+  const layout = sceneLayout(current().id, state.locale), sceneHeight = Math.max(640, layout.bottom + 24), height = ticket ? 1350 : Math.ceil(sceneHeight * 3);
+  const document = ticket ? keepsakeDocument(state.locale, state.style, state.artistMetric, state.attendance, state.ticketColumnMetric, state.ticketTotalMetric) : `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${height}" viewBox="0 0 360 ${sceneHeight}">${renderPage(state.page, settledTime(), { locale: state.locale, muted: true, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height: sceneHeight, layout })}</svg>`;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(document)}`;
   await image.decode();

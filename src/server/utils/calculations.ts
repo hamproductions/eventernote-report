@@ -82,7 +82,7 @@ export function calculateTemporalStats(events: EnhancedEvent[]): TemporalStats {
   // Monthly breakdown
   const monthlyMap = new Map<string, number>();
   events.forEach((event) => {
-    const eventDate = new Date(event.date);
+    const eventDate = new Date(`${event.date.slice(0, 10)}T00:00:00`);
     const key = `${event.year}-${String(eventDate.getMonth() + 1).padStart(2, "0")}`;
     monthlyMap.set(key, (monthlyMap.get(key) || 0) + 1);
   });

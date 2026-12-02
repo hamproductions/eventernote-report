@@ -79,7 +79,7 @@ const sceneLayout = (id, locale) => {
   return { rows: [], bottom: 584 };
 };
 
-const HERO_HEIGHT = { day: 200, multi: 150, weekend: 158, busiestWeekend: 250, week: 168, busiestWeek: 274, streak: 270, weekday: 336, venue: 200, gap: 248, month: 290, lineup: 108, places: 234 };
+const HERO_HEIGHT = { day: 200, multi: 150, weekend: 158, busiestWeekend: 250, week: 168, busiestWeek: 274, streak: 270, weekday: 336, venue: 200, gap: 248, month: 290, lineup: 108, places: 184 };
 const fitSceneLayout = (layout, height) => {
   if (layout.bottom >= height - 8) return layout;
   const fill = rows => {
@@ -152,12 +152,16 @@ const syncSceneScroll = () => {
   const scrollable = state.started && artBottom > $('#device').clientHeight - (current().id === 'keep' ? 0 : $('#keepbar').getBoundingClientRect().height) + 8;
   $('#device').dataset.scrollable = String(scrollable);
   $('#scroll-down').hidden = !scrollable;
+  $('#page-next').hidden = !state.started || current().id === 'keep';
+  $('#page-next').textContent = state.locale === 'ja' ? '次へ →' : 'Next →';
+  $('#device').dataset.next = String(state.started && current().id !== 'keep');
   $('#scroll-down').textContent = story.scrollTop + story.clientHeight >= artBottom - 8 ? (state.locale === 'ja' ? '上に戻る ↑' : 'Back to top ↑') : (state.locale === 'ja' ? '続きを見る ↓' : 'See more ↓');
   $('#back-top').hidden = scrollable || story.scrollTop < 48 || artBottom <= story.clientHeight;
   $('#back-top').setAttribute('aria-label', state.locale === 'ja' ? '上に戻る' : 'Back to top');
   $('#device').dataset.browse = String(state.started && browsing);
 };
 const onStoryScroll = () => {
+  $('#chart-tooltip').hidden = true;
   const automatic = automaticScroll !== null && Math.abs($('#story').scrollTop - automaticScroll) < 1;
   automaticScroll = null;
   if (!automatic) {
@@ -210,6 +214,7 @@ const bindStoryNavigation = () => {
   story.addEventListener('pointercancel', release);
   story.addEventListener('wheel', () => { automaticScroll = null; beginBrowsing(); scrollRelease = setTimeout(endBrowsing, 180); }, { passive: true });
   $('#scroll-down').addEventListener('click', () => { beginBrowsing(); if (story.scrollTop + story.clientHeight >= sceneContentHeight() - 8) story.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); else story.scrollBy({ top: story.clientHeight * .7, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); scrollRelease = setTimeout(endBrowsing, 500); });
+  $('#page-next').addEventListener('click', () => navigate(1));
   $('#back-top').addEventListener('click', () => { beginBrowsing(); story.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); scrollRelease = setTimeout(endBrowsing, 500); });
 };
 

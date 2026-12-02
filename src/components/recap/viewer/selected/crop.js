@@ -54,12 +54,11 @@ const cropPoint = event => {
 const cropRectangle = (anchor, point) => {
   const image = CROP.image, sx = point.x < anchor.x ? -1 : 1, sy = point.y < anchor.y ? -1 : 1;
   let w = Math.max(1, Math.abs(point.x - anchor.x)), h = Math.max(1, Math.abs(point.y - anchor.y));
-  if (CROP.ratio) {
-    w = Math.max(w, h * CROP.ratio); h = w / CROP.ratio;
-    const fit = Math.min(1, (sx < 0 ? anchor.x : image.width - anchor.x) / w, (sy < 0 ? anchor.y : image.height - anchor.y) / h);
-    w *= fit; h *= fit;
-  }
-  return { x: sx < 0 ? anchor.x - w : anchor.x, y: sy < 0 ? anchor.y - h : anchor.y, w: Math.max(1, w), h: Math.max(1, h) };
+  if (CROP.ratio) { w = Math.max(w, h * CROP.ratio); h = w / CROP.ratio; }
+  const fit = Math.min(1, (sx < 0 ? anchor.x : image.width - anchor.x) / w, (sy < 0 ? anchor.y : image.height - anchor.y) / h);
+  w *= fit; h *= fit;
+  if (w < 1 || h < 1) return { ...CROP.box };
+  return { x: sx < 0 ? anchor.x - w : anchor.x, y: sy < 0 ? anchor.y - h : anchor.y, w, h };
 };
 const bindCropper = () => {
   if (CROP.bound) return;

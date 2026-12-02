@@ -114,7 +114,7 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
   const months = Array.from(document.querySelectorAll('a'))
     .filter(link => {
       const href = link.getAttribute('href');
-      return href?.startsWith(`${path}/?year=`) && href.includes('&month=');
+      return href?.toLowerCase().startsWith(`${path.toLowerCase()}/?year=`) && href.includes('&month=');
     })
     .map(link => ({ href: link.getAttribute('href')!, count: Number(link.textContent) }));
   if (months.reduce((sum, month) => sum + month.count, 0) !== expectedCount) {

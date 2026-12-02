@@ -90,7 +90,7 @@ const keepsake = (L, style, surround, artistMetric = 'count', attendance = null,
   const foil = [[0, C.cyanLight], [0.25, C.white], [0.5, C.cyan], [0.75, C.page], [1, C.cyanDeep]].map(([at, color]) => `<stop offset="${at}" stop-color="${color}"/>`).join('');
   const text = (s, x, y, size, o = {}) => txt(s, x, y, size, { f: 'ui', ...o });
   const columns = ticketColumns(L, artistMetric, attendance, columnMetric);
-  let out = `<defs><linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="-52" y1="91" x2="412" y2="359">${foil}</linearGradient></defs>`;
+  let out = `<defs><linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="-52" y1="91" x2="412" y2="359">${foil}</linearGradient><clipPath id="ticket-inner"><path d="${cut(4)}"/></clipPath></defs>`;
   out += rect(0, 0, KEEP.w, height, surround) + path(cut(0), 'url(#foil)') + path(cut(4), C.ink);
   const cx = KEEP.w / 2;
   out += txt(`イベノまとめ ${FACTS.year}`, cx, 34, 18, { f: 'ui', fill: C.cyan, anchor: 'middle', max: 316 });
@@ -126,7 +126,7 @@ const keepsake = (L, style, surround, artistMetric = 'count', attendance = null,
     if (note) out += text(note, x + wide, 336 + extra, 12, { fill: C.page, anchor: 'end', max: wide });
   });
   if (!columns.length) out += fitted(moment.title, 22, 110, 316, 196, [36, 28, 22, 18, 15], {});
-  out += rect(4, 348 + extra, 352, 98, C.page) + path(`M4 ${348 + extra}H356`, 'none', 'stroke="#666666" stroke-width="1" stroke-dasharray="4 3"');
+  out += `<g clip-path="url(#ticket-inner)">${rect(4, 348 + extra, 352, 98, C.page)}</g>` + path(`M4 ${348 + extra}H356`, 'none', 'stroke="#666666" stroke-width="1" stroke-dasharray="4 3"');
   const totals = ticketTotalMetrics();
   const total = totals[totalMetric] ?? totals.events;
   out += rect(8, 350 + extra, 158, 94, 'transparent', 'data-total-metric-box="true" pointer-events="none"');

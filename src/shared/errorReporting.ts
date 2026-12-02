@@ -1,7 +1,7 @@
 import type { ErrorEvent } from '@sentry/browser';
 
 const cleanText = (value: string) => value
-  .replace(/(?:https?|file):\/\/[^\s<>"')]+|(?:\/(?:Users|home|private|tmp)\/|\b[A-Za-z]:(?:\\|\/(?!\/)))[^\s<>"')]+/g, text => {
+  .replace(/(?:https?|file):\/\/[^\s<>"')]+|(?:\/|\b[A-Za-z]:(?:\\|\/(?!\/))|\\\\)[^\s<>"')]+/g, text => {
     if (!/^https?:\/\//.test(text)) return `[local]/${text.split(/[\\/]/).at(-1)?.replace(/[?#].*/, '')}`;
     try {
       const url = new URL(text);

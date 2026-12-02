@@ -6,7 +6,7 @@ const remember = (key, value) => {
   try { localStorage.setItem(key, value); } catch { return; }
 };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const state = { page: 0, local: 0, elapsed: 0, timerBase: 0, browsing: false, scrollFrom: 0, scrollAt: 0, locale: 'ja', theme: 'eventernote', style: DEFAULT_STYLE, artistMetric: 'count', ticketColumnMetric: 'venues', ticketTotalMetric: 'events', attendance: null, muted: stored('recap-muted') === 'true', started: false, ready: false, paused: reducedMotion.matches, userPaused: false, last: 0, holding: false, sheet: false, about: false, picker: false, metricOnly: false, base: 0, key: '' };
+const state = { page: 0, local: 0, elapsed: 0, timerBase: 0, browsing: false, scrollFrom: 0, scrollAt: 0, locale: 'ja', theme: 'eventernote', style: DEFAULT_STYLE, artistMetric: 'count', ticketColumnMetric: 'venues', ticketTotalMetric: 'events', attendance: null, muted: stored('recap-muted') === 'true', started: false, ready: false, paused: reducedMotion.matches, userPaused: false, last: 0, holding: false, sheet: false, about: false, picker: false, crop: false, metricOnly: false, base: 0, key: '' };
 const $ = (selector) => document.querySelector(selector);
 
 const UI = {
@@ -16,7 +16,7 @@ const UI = {
 
 const current = () => PAGES[state.page];
 const settledTime = () => Math.min(current().duration - 0.05, timeAt(current().marks.settled + 2));
-const modalOpen = () => state.sheet || state.picker || state.about;
+const modalOpen = () => state.sheet || state.picker || state.about || state.crop;
 const running = () => state.started && !state.paused && !state.userPaused && !state.holding && !modalOpen() && !document.hidden;
 
 const label = (selector, text) => {
@@ -189,13 +189,13 @@ const openPicker = (open, metricOnly = false) => {
 
 const keepsakeBlob = async () => {
   const ticket = current().id === 'keep';
-  const layout = sceneLayout(current().id, state.locale), sceneHeight = Math.max(640, layout.bottom + 24), height = ticket ? 1350 : Math.ceil(sceneHeight * 3);
-  const document = ticket ? keepsakeDocument(state.locale, state.style, state.artistMetric, state.attendance, state.ticketColumnMetric, state.ticketTotalMetric) : `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${height}" viewBox="0 0 360 ${sceneHeight}">${renderPage(state.page, settledTime(), { locale: state.locale, muted: true, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height: sceneHeight, layout })}</svg>`;
+  const layout = sceneLayout(current().id, state.locale), sceneHeight = Math.max(640, layout.bottom + 24), width = ticket ? 1080 : Math.max(1, Math.min(1080, Math.floor(Math.sqrt(16000000 * W / sceneHeight)), Math.floor(16000 * W / sceneHeight))), height = ticket ? 1350 : Math.floor(sceneHeight * width / W);
+  const document = ticket ? keepsakeDocument(state.locale, state.style, state.artistMetric, state.attendance, state.ticketColumnMetric, state.ticketTotalMetric) : `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 360 ${sceneHeight}">${renderPage(state.page, settledTime(), { locale: state.locale, muted: true, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height: sceneHeight, layout })}</svg>`;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(document)}`;
   await image.decode();
   const canvas = window.document.createElement('canvas');
-  canvas.width = 1080;
+  canvas.width = width;
   canvas.height = height;
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
@@ -217,15 +217,6 @@ const downloadTicket = (blob, name) => {
   setTimeout(() => { if ($('#status').textContent === message) $('#status').textContent = ''; }, 2400);
 };
 
-const save = async () => {
-  const name = fileName();
-  try {
-    downloadTicket(await keepsakeBlob(), name);
-  } catch {
-    $('#status').textContent = UI[state.locale].failed;
-  }
-};
-
 const share = async () => {
   const name = fileName();
   const paused = state.paused;
@@ -234,7 +225,7 @@ const share = async () => {
   try {
     const file = new File([await keepsakeBlob()], name, { type: 'image/png' });
     if (!navigator.canShare?.({ files: [file] })) {
-      downloadTicket(file, name);
+      await openCropper(file, name, paused);
       return;
     }
     await navigator.share({ files: [file], text: `${UI[state.locale].title} #イベノまとめ` });
@@ -356,9 +347,10 @@ document.addEventListener('keydown', (event) => {
   if (onZone(event)) event.preventDefault();
   if (!state.started || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
   if (modalOpen()) {
-    const dialog = state.sheet ? $('#sheet') : state.about ? $('#about-sheet') : $('#picker');
+    const dialog = state.crop ? $('#cropper') : state.sheet ? $('#sheet') : state.about ? $('#about-sheet') : $('#picker');
     if (event.key === 'Escape') {
-      if (state.sheet) openSheet(false);
+      if (state.crop) closeCropper();
+      else if (state.sheet) openSheet(false);
       else if (state.about) openAbout(false);
       else openPicker(false);
     } else if (event.key === 'Tab') {
@@ -455,7 +447,7 @@ window.seekPage = (page, seconds) => {
   refreshPlaces();
   refreshStandout(state.attendance);
   const index = typeof page === 'string' ? PAGES.findIndex((p) => p.id === page) : page;
-  Object.assign(state, { page: clamp(index, 0, PAGES.length - 1), paused: true, holding: false, sheet: false, about: false, picker: false, muted: true, started: true });
+  Object.assign(state, { page: clamp(index, 0, PAGES.length - 1), paused: true, holding: false, sheet: false, about: false, picker: false, crop: false, muted: true, started: true });
   $('#story').dataset.scene = '';
   state.key = '';
   state.local = clamp(seconds ?? settledTime(), 0, current().duration);

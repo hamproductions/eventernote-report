@@ -151,11 +151,14 @@ const syncSceneScroll = () => {
   const artBottom = sceneContentHeight();
   const scrollable = state.started && artBottom > story.clientHeight + 8;
   $('#device').dataset.scrollable = String(scrollable);
-  $('#scroll-down').hidden = !scrollable;
+  const atBottom = story.scrollTop + story.clientHeight >= artBottom - 8;
+  $('#device').dataset.more = String(scrollable && !atBottom);
+  $('#scroll-down').hidden = !scrollable || atBottom;
   $('#page-next').hidden = !state.started || current().id === 'keep';
   $('#page-next').textContent = state.locale === 'ja' ? '次へ →' : 'Next →';
-  $('#scroll-down').textContent = story.scrollTop + story.clientHeight >= artBottom - 8 ? (state.locale === 'ja' ? '上に戻る ↑' : 'Back to top ↑') : (state.locale === 'ja' ? '続きを見る ↓' : 'See more ↓');
-  $('#back-top').hidden = scrollable || story.scrollTop < 48 || artBottom <= story.clientHeight;
+  $('#scroll-down').textContent = state.locale === 'ja' ? '続きを見る ↓' : 'See more ↓';
+  $('#back-top').hidden = !scrollable;
+  $('#back-top').textContent = state.locale === 'ja' ? '上に戻る ↑' : 'Back to top ↑';
   $('#back-top').setAttribute('aria-label', state.locale === 'ja' ? '上に戻る' : 'Back to top');
   $('#device').dataset.browse = String(state.started && browsing);
 };

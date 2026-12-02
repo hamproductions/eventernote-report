@@ -31,7 +31,7 @@ button:disabled{cursor:wait}
 #prev,#next{pointer-events:none}
 #scroll-down,#back-top{bottom:84px;height:44px;border:1px solid currentColor;background:#1B1B1B;color:var(--recap-cyan);z-index:2}
 #scroll-down{left:50%;transform:translateX(-50%);min-width:140px;padding:0 18px;border-radius:24px;font-size:14px;font-weight:700}
-#device[data-scrollable=true] #story{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+#device[data-more=true] #story{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
 #scroll-down{left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:none;width:100%;border:0;border-radius:0;background:var(--recap-cyan);color:#1B1B1B}
 #scene-heading{overflow:hidden}
 #trait-details{background:var(--recap-blue);color:#FFFFFF}
@@ -51,10 +51,10 @@ button:disabled{cursor:wait}
 #list ul{padding-left:16px;list-style:none}
 #back-top{right:12px;width:44px;border-radius:50%;font-size:28px}
 #browsebar{position:relative;display:flex;align-items:stretch;background:var(--recap-cyan);color:#1B1B1B;z-index:2}
-#browsebar button{position:static;transform:none;min-width:0;height:56px;min-height:44px;padding:0 18px;font-size:14px;font-weight:800;background:transparent;color:inherit;border:0;border-radius:0}
+#browsebar button{position:static;transform:none;min-width:0;height:44px;min-height:44px;padding:0 18px;font-size:14px;font-weight:800;background:transparent;color:inherit;border:0;border-radius:0}
 #browsebar #page-next{flex:1;text-align:center;border-left:1px solid #1B1B1B}
 #browsebar #ties{flex:1;text-align:left}
-#browsebar #back-top{width:56px;flex-shrink:0;font-size:24px;padding:0;border-left:1px solid #1B1B1B}
+#browsebar #back-top{flex:1;width:auto;font-size:14px;padding:0 12px;border-left:1px solid #1B1B1B}
 #venue-rail{position:absolute;right:0;width:25%;z-index:2;pointer-events:none;background:var(--recap-blue)}
 #scene-heading{position:sticky;display:block;width:100%;z-index:2;pointer-events:none}
 #metric-edit,#column-edit,#total-edit,#change{width:44px;height:44px;z-index:2;display:grid;place-items:center;color:#1B1B1B}

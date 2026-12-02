@@ -88,9 +88,9 @@ const render = () => {
   const frame = Math.min(total - 1, Math.round(state.local * TIMELINE.fps)) / TIMELINE.fps;
   const svg = $('#stage');
   const available = ($('#device').clientHeight - (current().id === 'keep' ? 0 : $('#keepbar').getBoundingClientRect().height)) / svg.clientWidth * W - (CHROME.height - 48);
-  const layout = fitSceneLayout(sceneLayout(current().id, state.locale), available - (current().id === 'keep' ? 0 : 56 * W / svg.clientWidth));
+  const layout = fitSceneLayout(sceneLayout(current().id, state.locale), available - (current().id === 'keep' ? 0 : 44 * W / svg.clientWidth));
   const responsive = ['keep', 'intro', 'style', 'favoriteSplit'].includes(current().id);
-  const detailHeight = ((current().id === 'style' ? 60 : 0) + (current().id === 'keep' ? 0 : 56)) * W / svg.clientWidth;
+  const detailHeight = ((current().id === 'style' ? 60 : 0) + (current().id === 'keep' ? 0 : 44)) * W / svg.clientWidth;
   const height = current().id === 'keep' ? 58 + KEEP.h * .9444 : responsive || current().id === 'artist' ? Math.max(560, available - detailHeight) : layout.bottom + 8;
   const progress = $('#chrome-stage').children[state.page * 2 + 2];
   if (progress) progress.setAttribute('width', chromeSegmentWidth() * clamp(state.elapsed / storyDuration()));

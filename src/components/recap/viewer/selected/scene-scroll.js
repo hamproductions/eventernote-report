@@ -149,7 +149,7 @@ const syncSceneScroll = () => {
   const browsing = tiedGroups().length > 0;
   $('#browsebar').hidden = !state.started || !browsing;
   const artBottom = sceneContentHeight();
-  const scrollable = state.started && artBottom > $('#device').clientHeight - (current().id === 'keep' ? 0 : $('#keepbar').getBoundingClientRect().height) + 8;
+  const scrollable = state.started && artBottom > story.clientHeight + 8;
   $('#device').dataset.scrollable = String(scrollable);
   $('#scroll-down').hidden = !scrollable;
   $('#page-next').hidden = !state.started || current().id === 'keep';

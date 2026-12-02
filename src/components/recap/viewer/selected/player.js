@@ -87,7 +87,7 @@ const render = () => {
   const total = Math.round(current().duration * TIMELINE.fps);
   const frame = Math.min(total - 1, Math.round(state.local * TIMELINE.fps)) / TIMELINE.fps;
   const svg = $('#stage');
-  const available = ($('#device').clientHeight - (current().id === 'keep' ? 0 : $('#keepbar').getBoundingClientRect().height)) / svg.clientWidth * W - (CHROME.height - 48);
+  const available = ($('#device').clientHeight - (current().id === 'keep' ? 0 : $('#keepbar').getBoundingClientRect().height + 44)) / svg.clientWidth * W - (CHROME.height - 48);
   const layout = fitSceneLayout(sceneLayout(current().id, state.locale), available - (tiedGroups().length > 0 ? 56 * W / svg.clientWidth : 0));
   const responsive = ['keep', 'intro', 'style', 'favoriteSplit'].includes(current().id);
   const detailHeight = (current().id === 'style' ? 60 : tiedGroups().length > 0 ? 56 : 0) * W / svg.clientWidth;

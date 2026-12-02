@@ -1,5 +1,5 @@
 const C = { ink: '#1B1B1B', text: '#333333', muted: '#666666', blue: '#007AFF', cyan: '#49AFCD', cyanLight: '#5BC0DE', cyanDeep: '#2F96B4', page: '#EFEFF4', white: '#FFFFFF' };
-const CHROME = { inset: 12, center: 30, actions: { resume: 240, locale: 288, mute: 336 } };
+const CHROME = { inset: 12, center: 30, height: 56, actions: { resume: 240, locale: 288, mute: 336 } };
 const chromeSegmentWidth = () => (W - CHROME.inset * 2 - 3 * (PAGES.length - 1)) / PAGES.length;
 
 const faceOf = (s) => (/^[\x20-\x7e]*$/.test(s) ? 'num' : 'jp');
@@ -25,9 +25,9 @@ const count = (b, value, cx, y, size, o) => {
   return b >= o.land ? stamp(b, o.land, cx, y - size * 0.36, face) : face;
 };
 
-const chrome = (index, progress, locale, muted) => {
+const chrome = (index, progress, locale, muted, height = 48) => {
   const width = chromeSegmentWidth();
-  let out = rect(0, 0, W, 48, C.ink);
+  let out = rect(0, 0, W, height, C.ink);
   for (let i = 0; i < PAGES.length; i++) {
     const x = CHROME.inset + i * (width + 3);
     out += rect(x, 8, width, 4, C.white, 'opacity="0.3"') + rect(x, 8, width * (i < index ? 1 : i === index ? clamp(progress) : 0), 4, C.white);

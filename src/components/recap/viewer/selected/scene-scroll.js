@@ -100,7 +100,7 @@ const fitSceneLayout = (layout, height) => {
 let userScrolling = false;
 let scrollRelease = 0;
 let automaticScroll = null;
-const sceneContentHeight = () => $('#stage').getBoundingClientRect().height + ($('#trait-details').hidden ? 0 : $('#trait-details').getBoundingClientRect().height) + $('#browsebar').getBoundingClientRect().height;
+const sceneContentHeight = () => $('#stage').getBoundingClientRect().height + (CHROME.height - 48) * $('#story').clientWidth / W + ($('#trait-details').hidden ? 0 : $('#trait-details').getBoundingClientRect().height) + $('#browsebar').getBoundingClientRect().height;
 const storyDuration = () => Math.max(current().duration, settledTime() + 2 + Math.min(55, Math.max(0, $('#story').scrollHeight - $('#story').clientHeight) / 85));
 const beginBrowsing = () => { state.browsing = true; clearTimeout(scrollRelease); };
 const endBrowsing = () => {
@@ -136,15 +136,15 @@ const syncSceneScroll = () => {
   }
   const rail = $('#venue-rail');
   rail.toggleAttribute('hidden', !state.started || current().id !== 'venue');
-  rail.style.top = `${48 * story.clientWidth / W}px`;
-  rail.style.height = `${story.clientHeight - 48 * story.clientWidth / W}px`;
+  rail.style.top = `${CHROME.height * story.clientWidth / W}px`;
+  rail.style.height = `${story.clientHeight - CHROME.height * story.clientWidth / W}px`;
   const hero = $('#scene-heading');
   const top = HERO_HEIGHT[current().id] ?? 48;
   hero.toggleAttribute('hidden', !state.started || top <= 48);
   hero.setAttribute('viewBox', `0 48 360 ${top - 48}`);
   hero.style.height = `${(top - 48) * story.clientWidth / W}px`;
   hero.style.marginBottom = `${-(top - 48) * story.clientWidth / W}px`;
-  hero.style.top = `${48 * story.clientWidth / W}px`;
+  hero.style.top = `${CHROME.height * story.clientWidth / W}px`;
   $('#scroll-down').textContent = state.locale === 'ja' ? '続きを見る ↓' : 'See more ↓';
   const browsing = tiedGroups().length > 0;
   $('#browsebar').hidden = !state.started || !browsing;
@@ -204,7 +204,7 @@ const bindStoryNavigation = () => {
     const dx = event.clientX - start.x;
     if (event.type !== 'pointerup' || Math.abs(event.clientY - start.y) > 20 || Math.abs(story.scrollTop - start.scroll) > 2) return;
     if (Math.abs(dx) > 50) navigate(dx < 0 ? 1 : -1);
-    else if (event.clientY > 48 * story.clientWidth / W) navigate(event.clientX < story.clientWidth / 3 ? -1 : 1);
+    else if (event.clientY > CHROME.height * story.clientWidth / W) navigate(event.clientX < story.clientWidth / 3 ? -1 : 1);
   };
   story.addEventListener('pointerup', release);
   story.addEventListener('pointercancel', release);

@@ -27,7 +27,7 @@ button:disabled{cursor:wait}
 #device[data-page=keep]{background:var(--recap-blue)}
 #story{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--recap-cyan) #1B1B1B;z-index:1}
 #stage{width:100%;height:auto;display:block}
-#chrome-stage{position:sticky;top:0;z-index:3;display:block;width:100%;height:auto;aspect-ratio:360/48;margin-bottom:-13.333333%;pointer-events:none}
+#chrome-stage{position:sticky;top:0;z-index:3;display:block;width:100%;height:auto;aspect-ratio:360/56;margin-bottom:-13.333333%;pointer-events:none}
 #prev,#next{pointer-events:none}
 #scroll-down,#back-top{bottom:84px;height:44px;border:1px solid currentColor;background:#1B1B1B;color:var(--recap-cyan);z-index:2}
 #scroll-down{left:50%;transform:translateX(-50%);min-width:140px;padding:0 18px;border-radius:24px;font-size:14px;font-weight:700}
@@ -133,7 +133,7 @@ button:disabled{cursor:wait}
 #metric-bar button[aria-pressed=true]{background:var(--recap-cyan);color:#1B1B1B;border-color:var(--recap-cyan)}
 #metric-status{margin:0;font-size:12px;color:#EFEFF4;max-width:430px;text-align:center}
 #metric-status button{position:static;display:inline;margin-left:8px;text-decoration:underline;color:var(--recap-cyan);font-size:12px;font-weight:700}
-#landing{position:absolute;inset:48px 0 0;background:var(--recap-blue);padding:5%;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+#landing{position:absolute;inset:15.555556cqw 0 0;background:var(--recap-blue);padding:5%;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
 #landing p{margin:0;font:800 34cqw/.85 'Avenir Next Condensed','DIN Condensed','Arial Narrow',sans-serif;color:#FFFFFF}
 #lead{margin:0;font:900 11cqw/1.2 'Hiragino Sans','Noto Sans JP',sans-serif}
 #lead span{display:block}
@@ -166,7 +166,7 @@ body[data-capture] #device{border-radius:0}
   <h1>Eventernote</h1>
   <div id="device">
     <div id="story">
-    <svg id="chrome-stage" viewBox="0 0 360 48" aria-hidden="true"></svg>
+    <svg id="chrome-stage" viewBox="0 0 360 56" aria-hidden="true"></svg>
     <svg id="scene-heading" aria-hidden="true"><use href="#scene-art"/></svg>
     <svg id="stage" viewBox="0 0 360 640" preserveAspectRatio="xMidYMin meet" role="group"></svg>
     <details id="trait-details" hidden><summary></summary><p></p><ul></ul></details>

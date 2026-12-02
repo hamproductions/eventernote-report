@@ -86,7 +86,7 @@ const render = () => {
   const total = Math.round(current().duration * TIMELINE.fps);
   const frame = Math.min(total - 1, Math.round(state.local * TIMELINE.fps)) / TIMELINE.fps;
   const svg = $('#stage');
-  const available = ($('#device').clientHeight - (current().id === 'keep' ? 0 : $('#keepbar').getBoundingClientRect().height)) / svg.clientWidth * W;
+  const available = ($('#device').clientHeight - (current().id === 'keep' ? 0 : $('#keepbar').getBoundingClientRect().height)) / svg.clientWidth * W - (CHROME.height - 48);
   const layout = fitSceneLayout(sceneLayout(current().id, state.locale), available - (tiedGroups().length > 0 ? 56 * W / svg.clientWidth : 0));
   const responsive = ['keep', 'intro', 'style', 'favoriteSplit'].includes(current().id);
   const detailHeight = (current().id === 'style' ? 60 : tiedGroups().length > 0 ? 56 : 0) * W / svg.clientWidth;
@@ -98,7 +98,7 @@ const render = () => {
   state.key = key;
   svg.setAttribute('viewBox', `0 0 360 ${height}`);
   svg.style.height = `${height * svg.clientWidth / W}px`;
-  $('#chrome-stage').innerHTML = chrome(state.page, state.elapsed / storyDuration(), state.locale, state.muted);
+  $('#chrome-stage').innerHTML = chrome(state.page, state.elapsed / storyDuration(), state.locale, state.muted, CHROME.height);
   svg.innerHTML = '<g id="scene-art">' + renderPage(state.page, frame, { locale: state.locale, muted: state.muted, style: state.style, artistMetric: state.artistMetric, attendance: state.attendance, height, layout }) + '</g>';
   syncDataTargets(layout, height);
   syncSceneScroll();

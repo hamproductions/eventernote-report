@@ -94,7 +94,7 @@ const fitSceneLayout = (layout, height) => {
   };
   if (layout.cols) layout.cols.forEach(col => fill(col.rows));
   else fill(layout.rows);
-  if (layout.rows.length || layout.cols) layout.bottom = height - 8;
+  if (layout.cols || layout.rows.length) layout.bottom = height - 8;
   return layout;
 };
 let userScrolling = false;

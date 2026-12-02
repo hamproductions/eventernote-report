@@ -33,10 +33,6 @@ button:disabled{cursor:wait}
 #scroll-down{left:50%;transform:translateX(-50%);min-width:140px;padding:0 18px;border-radius:24px;font-size:14px;font-weight:700}
 #device[data-scrollable=true] #story{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
 #scroll-down{left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:none;width:100%;border:0;border-radius:0;background:var(--recap-cyan);color:#1B1B1B}
-#device[data-next=true] #scroll-down{width:70%;right:30%}
-#page-next{right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:30%;height:44px;background:var(--recap-cyan);color:#1B1B1B;border-left:1px solid #1B1B1B;font-size:14px;font-weight:700;z-index:2}
-#device[data-next=true] #story{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
-#device[data-next=true][data-scrollable=false] #page-next{width:100%;border-left:0}
 #scene-heading{overflow:hidden}
 #trait-details{background:var(--recap-blue);color:#FFFFFF}
 #trait-details summary{padding:16px 18px;min-height:56px;background:var(--recap-cyan);color:#1B1B1B;font-size:18px;font-weight:800;cursor:pointer}
@@ -56,6 +52,7 @@ button:disabled{cursor:wait}
 #back-top{right:12px;width:44px;border-radius:50%;font-size:28px}
 #browsebar{position:relative;display:flex;align-items:stretch;background:var(--recap-cyan);color:#1B1B1B;z-index:2}
 #browsebar button{position:static;transform:none;min-width:0;height:56px;min-height:44px;padding:0 18px;font-size:14px;font-weight:800;background:transparent;color:inherit;border:0;border-radius:0}
+#browsebar #page-next{flex:1;text-align:center;border-left:1px solid #1B1B1B}
 #browsebar #ties{flex:1;text-align:left}
 #browsebar #back-top{width:56px;flex-shrink:0;font-size:24px;padding:0;border-left:1px solid #1B1B1B}
 #venue-rail{position:absolute;right:0;width:25%;z-index:2;pointer-events:none;background:var(--recap-blue)}
@@ -179,6 +176,7 @@ body[data-capture] #device{border-radius:0}
     <details id="trait-details" hidden><summary></summary><p></p><ul></ul></details>
     <div id="browsebar" hidden>
       <button id="ties" type="button" hidden></button>
+      <button id="page-next" type="button" hidden>Next →</button>
       <button id="back-top" type="button" aria-label="Back to top" hidden>↑</button>
     </div>
     </div>
@@ -199,7 +197,6 @@ body[data-capture] #device{border-radius:0}
     <button id="change" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-4-4L4 16z"/></svg></button>
     <button id="records" type="button" hidden></button>
     <div id="chart-tooltip" role="tooltip" hidden></div>
-    <button id="page-next" type="button" hidden>Next →</button>
     <button id="scroll-down" type="button" aria-label="Scroll down" hidden>↓</button>
     <button id="resume" type="button" hidden></button>
     <section id="landing">

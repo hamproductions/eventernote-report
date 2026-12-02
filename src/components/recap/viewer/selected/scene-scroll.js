@@ -147,14 +147,13 @@ const syncSceneScroll = () => {
   hero.style.top = `${CHROME.height * story.clientWidth / W}px`;
   $('#scroll-down').textContent = state.locale === 'ja' ? '続きを見る ↓' : 'See more ↓';
   const browsing = tiedGroups().length > 0;
-  $('#browsebar').hidden = !state.started || !browsing;
+  $('#browsebar').hidden = !state.started || current().id === 'keep';
   const artBottom = sceneContentHeight();
   const scrollable = state.started && artBottom > story.clientHeight + 8;
   $('#device').dataset.scrollable = String(scrollable);
   $('#scroll-down').hidden = !scrollable;
   $('#page-next').hidden = !state.started || current().id === 'keep';
   $('#page-next').textContent = state.locale === 'ja' ? '次へ →' : 'Next →';
-  $('#device').dataset.next = String(state.started && current().id !== 'keep');
   $('#scroll-down').textContent = story.scrollTop + story.clientHeight >= artBottom - 8 ? (state.locale === 'ja' ? '上に戻る ↑' : 'Back to top ↑') : (state.locale === 'ja' ? '続きを見る ↓' : 'See more ↓');
   $('#back-top').hidden = scrollable || story.scrollTop < 48 || artBottom <= story.clientHeight;
   $('#back-top').setAttribute('aria-label', state.locale === 'ja' ? '上に戻る' : 'Back to top');

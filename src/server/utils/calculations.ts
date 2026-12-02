@@ -686,7 +686,7 @@ export function calculateTopLists(events: EnhancedEvent[]): TopLists {
 
   // Recent events (last 20)
   const recentEvents = [...events]
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .sort((a, b) => b.parsedDate.getTime() - a.parsedDate.getTime())
     .slice(0, 20);
 
   return {
@@ -937,7 +937,7 @@ export function calculateChartAnalytics(
 
   // Calculate cumulative artist attendance over time
   const sortedEvents = [...events].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    (a, b) => a.parsedDate.getTime() - b.parsedDate.getTime()
   );
 
   const monthlyData = new Map<string, Record<string, number>>();

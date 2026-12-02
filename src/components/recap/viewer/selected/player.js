@@ -225,7 +225,8 @@ const share = async () => {
   try {
     const file = new File([await keepsakeBlob()], name, { type: 'image/png' });
     if (!navigator.canShare?.({ files: [file] })) {
-      await openCropper(file, name, paused);
+      if (current().id === 'keep') downloadTicket(file, name);
+      else await openCropper(file, name, paused);
       return;
     }
     await navigator.share({ files: [file], text: `${UI[state.locale].title} #イベノまとめ` });

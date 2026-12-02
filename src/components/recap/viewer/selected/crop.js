@@ -1,4 +1,4 @@
-const CROP = { image: null, blob: null, url: '', name: '', box: null, ratio: 0, view: null, drag: null, bound: false, session: 0 };
+const CROP = { image: null, blob: null, url: '', name: '', box: null, view: null, drag: null, bound: false, session: 0 };
 const cropSize = () => {
   const { w, h } = CROP.box, scale = Math.min(1080 / w, 16000 / h, Math.sqrt(16000000 / (w * h)));
   return { width: Math.max(1, Math.floor(w * scale)), height: Math.max(1, Math.floor(h * scale)) };
@@ -26,16 +26,9 @@ const drawCropper = () => {
   const size = cropSize();
   $('#crop-size').textContent = `${size.width} × ${size.height} px`;
 };
-const cropPreset = value => {
-  const image = CROP.image;
-  if (!image) return;
-  CROP.ratio = value.includes(':') ? value.split(':').map(Number).reduce((a, b) => a / b) : 0;
-  if (value !== 'free') {
-    const w = CROP.ratio ? Math.min(image.width, image.height * CROP.ratio) : image.width;
-    const h = CROP.ratio ? w / CROP.ratio : image.height;
-    CROP.box = { x: (image.width - w) / 2, y: (image.height - h) / 2, w, h };
-  }
-  for (const button of $('#crop-presets').children) button.setAttribute('aria-pressed', String(button.dataset.aspect === value));
+const resetCropper = () => {
+  if (!CROP.image) return;
+  CROP.box = { x: 0, y: 0, w: CROP.image.width, h: CROP.image.height };
   drawCropper();
 };
 const closeCropper = () => {
@@ -54,7 +47,6 @@ const cropPoint = event => {
 const cropRectangle = (anchor, point) => {
   const image = CROP.image, sx = point.x < anchor.x ? -1 : 1, sy = point.y < anchor.y ? -1 : 1;
   let w = Math.max(1, Math.abs(point.x - anchor.x)), h = Math.max(1, Math.abs(point.y - anchor.y));
-  if (CROP.ratio) { w = Math.max(w, h * CROP.ratio); h = w / CROP.ratio; }
   const fit = Math.min(1, (sx < 0 ? anchor.x : image.width - anchor.x) / w, (sy < 0 ? anchor.y : image.height - anchor.y) / h);
   w *= fit; h *= fit;
   if (w < 1 || h < 1) return { ...CROP.box };
@@ -65,8 +57,7 @@ const bindCropper = () => {
   CROP.bound = true;
   const canvas = $('#crop-canvas');
   $('#crop-close').addEventListener('click', closeCropper);
-  $('#crop-reset').addEventListener('click', () => cropPreset('full'));
-  $('#crop-presets').addEventListener('click', event => { if (event.target.dataset.aspect) cropPreset(event.target.dataset.aspect); });
+  $('#crop-reset').addEventListener('click', resetCropper);
   new ResizeObserver(drawCropper).observe($('#crop-view'));
   canvas.addEventListener('pointerdown', event => {
     if (!CROP.image) return;
@@ -80,7 +71,6 @@ const bindCropper = () => {
   canvas.addEventListener('pointermove', event => {
     if (!CROP.drag) return;
     const point = cropPoint(event), drag = CROP.drag;
-    if (!CROP.ratio) for (const button of $('#crop-presets').children) button.setAttribute('aria-pressed', String(button.dataset.aspect === 'free'));
     CROP.box = drag.anchor ? cropRectangle(drag.anchor, point) : { ...drag.box, x: clamp(drag.box.x + point.x - drag.point.x, 0, CROP.image.width - drag.box.w), y: clamp(drag.box.y + point.y - drag.point.y, 0, CROP.image.height - drag.box.h) };
     drawCropper();
   });
@@ -89,10 +79,7 @@ const bindCropper = () => {
     if (!CROP.image || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault(); event.stopPropagation();
     const box = CROP.box, image = CROP.image, dx = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0, dy = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
-    if (event.shiftKey && CROP.ratio) {
-      const w = clamp(box.w + dx * image.width / 100 + dy * image.height * CROP.ratio / 100, 1, Math.min(image.width - box.x, (image.height - box.y) * CROP.ratio));
-      Object.assign(box, { w, h: w / CROP.ratio });
-    } else if (event.shiftKey) CROP.box = cropRectangle({ x: box.x, y: box.y }, { x: clamp(box.x + box.w + dx * image.width / 100, box.x + 1, image.width), y: clamp(box.y + box.h + dy * image.height / 100, box.y + 1, image.height) });
+    if (event.shiftKey) CROP.box = cropRectangle({ x: box.x, y: box.y }, { x: clamp(box.x + box.w + dx * image.width / 100, box.x + 1, image.width), y: clamp(box.y + box.h + dy * image.height / 100, box.y + 1, image.height) });
     else Object.assign(box, { x: clamp(box.x + dx * image.width / 100, 0, image.width - box.w), y: clamp(box.y + dy * image.height / 100, 0, image.height - box.h) });
     drawCropper();
   });
@@ -126,11 +113,8 @@ const openCropper = async (source, name, paused) => {
   $('#crop-reset').textContent = ja ? '全体に戻す' : 'Reset';
   $('#crop-download').textContent = ja ? 'この範囲で保存' : 'Download crop';
   $('#crop-help').textContent = ja ? 'ドラッグで範囲を選択。枠の中をドラッグすると移動できます。' : 'Drag to select. Drag inside the frame to move it.';
-  $('#crop-full').textContent = ja ? '全体' : 'Full image';
-  $('#crop-free').textContent = ja ? '自由' : 'Free';
   $('#crop-size').textContent = UI[state.locale].loading;
   $('#crop-download').disabled = true; $('#crop-reset').disabled = true;
-  for (const button of $('#crop-presets').children) button.disabled = true;
   $('#crop-canvas').setAttribute('aria-label', ja ? '切り抜き範囲。矢印キーで移動、Shiftと矢印キーでサイズ変更' : 'Crop selection. Arrow keys move; Shift and arrows resize.');
   dialog.hidden = false; setModalInert(dialog); $('#crop-close').focus(); rebase();
   try {
@@ -139,10 +123,14 @@ const openCropper = async (source, name, paused) => {
     CROP.url = URL.createObjectURL(blob);
     const image = new Image(); image.src = CROP.url; await image.decode();
     if (!state.crop || session !== CROP.session) return;
-    Object.assign(CROP, { image, blob, name, ratio: 0, box: { x: 0, y: 0, w: image.width, h: image.height } });
+    Object.assign(CROP, { image, blob, name, box: { x: 0, y: 0, w: image.width, h: image.height } });
     $('#crop-download').disabled = false; $('#crop-reset').disabled = false;
-    for (const button of $('#crop-presets').children) button.disabled = false;
-    cropPreset('full');
+    resetCropper();
   } catch { if (session === CROP.session) { closeCropper(); $('#status').textContent = UI[state.locale].failed; } }
 };
-const save = () => openCropper(keepsakeBlob, fileName());
+const save = async () => {
+  const name = fileName();
+  if (current().id !== 'keep') return openCropper(keepsakeBlob, name);
+  try { downloadTicket(await keepsakeBlob(), name); }
+  catch { $('#status').textContent = UI[state.locale].failed; }
+};

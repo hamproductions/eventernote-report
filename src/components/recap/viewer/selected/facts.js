@@ -252,19 +252,24 @@ const deriveFacts = (log) => {
   const listed = rows.filter((e) => e.actors.length);
   const favArtists = artists.filter((a) => favorites.has(a.name) || favorites.has(a.id));
   const identityArtists = favorites.size ? favArtists : artists.slice(0, 5);
-  const appearances = identityArtists.reduce((sum, a) => sum + a.events, 0);
-  const concentration = appearances ? identityArtists[0].events / appearances : 0;
-  const diversity = identityArtists.length > 1 ? (1 - identityArtists.reduce((sum, a) => sum + (a.events / appearances) ** 2, 0)) / (1 - 1 / identityArtists.length) : 0;
+  const identityCounts = new Map();
+  for (const artist of identityArtists) for (const event of artist.rows) identityCounts.set(event.id, (identityCounts.get(event.id) ?? 0) + 1);
+  const artistWeights = identityArtists.map(a => a.rows.reduce((sum, e) => sum + 1 / identityCounts.get(e.id), 0));
+  const totalWeight = artistWeights.reduce((sum, weight) => sum + weight, 0);
+  const concentration = totalWeight ? artistWeights[0] / totalWeight : 0;
+  const diversity = totalWeight ? 1 - artistWeights.reduce((sum, weight) => sum + (weight / totalWeight) ** 2, 0) : 0;
+  const artistEvents = identityArtists.map(a => new Set(a.rows.map(e => e.id)));
   let overlap = 0;
-  let pairs = 0;
-  for (let i = 0; i < identityArtists.length; i++) for (let j = i + 1; j < identityArtists.length; j++) {
-    const a = new Set(identityArtists[i].rows.map((e) => e.id));
-    const b = new Set(identityArtists[j].rows.map((e) => e.id));
+  let pairWeight = 0;
+  for (let i = 0; i < artistEvents.length; i++) for (let j = i + 1; j < artistEvents.length; j++) {
+    const a = artistEvents[i];
+    const b = artistEvents[j];
     const both = [...a].filter((id) => b.has(id)).length;
-    overlap += both / (a.size + b.size - both);
-    pairs++;
+    const weight = artistWeights[i] * artistWeights[j];
+    overlap += weight * both / (a.size + b.size - both);
+    pairWeight += weight;
   }
-  const turnover = pairs ? 1 - overlap / pairs : 0;
+  const turnover = pairWeight ? 1 - overlap / pairWeight : 0;
   const identityCutoff = `${year}${log.comparisonCutoff?.slice(4) || '-12-31'}`;
   const elapsedDays = Math.max(1, Math.round((Date.parse(identityCutoff) - Date.parse(`${year}-01-01`)) / DAY) + 1);
   facts.type = {

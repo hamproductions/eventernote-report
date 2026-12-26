@@ -184,6 +184,15 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
   return result;
 }
 
+async function readMatchingDetails(event: EnhancedEvent) {
+  const isMatch = (details: { date: string }) => details.date === event.date.slice(0, 10);
+  const first = await scrapeEventDetails(event.href).catch(() => null);
+  if (first && isMatch(first)) return first;
+  const fresh = await scrapeEventDetails(event.href, true);
+  if (!isMatch(fresh)) throw new Error(`Event date mismatch: ${event.href}`);
+  return fresh;
+}
+
 async function crawlAttendedEvents(userId: string, startDate?: string, endDate?: string): Promise<EnhancedEvent[]> {
   const key = attendanceCacheKey(userId, startDate, endDate);
   progress.set(key, { stage: 'listing', loaded: 0, total: 0 });
@@ -200,8 +209,7 @@ async function crawlAttendedEvents(userId: string, startDate?: string, endDate?:
     while (next < result.length) {
       const index = next++;
       const event = result[index];
-      const details = await scrapeEventDetails(event.href);
-      if (details.date !== event.date.slice(0, 10)) throw new Error(`Event date mismatch: ${event.href}`);
+      const details = await readMatchingDetails(event);
       const venueHref = details.venueHref ?? (event.place === details.place ? event.venueHref : undefined);
       verified[index] = {
         ...event,

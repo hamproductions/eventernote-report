@@ -1,4 +1,5 @@
 import type { EnhancedEvent } from "../../shared/types/event";
+import { getTodayJstIso } from "../../shared/utils/dateUtils";
 import type {
   ArtistStat,
   VenueStat,
@@ -377,275 +378,57 @@ export function calculateMultiEventDayStats(
 // STREAK STATISTICS
 // ============================================================================
 
-export function calculateStreaks(events: EnhancedEvent[]): StreakStats {
-  if (events.length === 0) {
-    return {
-      daily: {
-        currentStreak: 0,
-        longestStreak: 0,
-        currentStreakStartDate: null,
-        currentStreakEndDate: null,
-        longestStreakStartDate: null,
-        longestStreakEndDate: null,
-        isActive: false
-      },
-      weekly: {
-        currentStreak: 0,
-        longestStreak: 0,
-        currentStreakStartDate: null,
-        currentStreakEndDate: null,
-        longestStreakStartDate: null,
-        longestStreakEndDate: null,
-        isActive: false
-      }
-    };
-  }
+const DAY_MS = 24 * 60 * 60 * 1000;
+const toDayNumber = (day: string) => Date.parse(day) / DAY_MS;
+const DAYS_FROM_MONDAY_TO_EPOCH = 3;
+const toWeekNumber = (day: string) =>
+  Math.floor((toDayNumber(day) + DAYS_FROM_MONDAY_TO_EPOCH) / 7);
 
+export function calculateStreaks(
+  events: EnhancedEvent[],
+  today = getTodayJstIso()
+): StreakStats {
+  const days = [...new Set(events.map((event) => event.date.slice(0, 10)))].sort();
   return {
-    daily: calculateDailyStreaks(events),
-    weekly: calculateWeeklyStreaks(events)
+    daily: findStreaks(days, today, toDayNumber),
+    weekly: findStreaks(days, today, toWeekNumber)
   };
 }
 
-function calculateDailyStreaks(events: EnhancedEvent[]) {
-  // Sort events by date (oldest first)
-  const sortedEvents = [...events].sort(
-    (a, b) => a.parsedDate.getTime() - b.parsedDate.getTime()
-  );
-
-  // Get unique days with events
-  const daysWithEvents = Array.from(
-    new Set(
-      sortedEvents.map((event) => event.parsedDate.toISOString().split("T")[0])
-    )
-  ).sort();
-
-  if (daysWithEvents.length === 0) {
-    return {
-      currentStreak: 0,
-      longestStreak: 0,
-      currentStreakStartDate: null,
-      currentStreakEndDate: null,
-      longestStreakStartDate: null,
-      longestStreakEndDate: null,
-      isActive: false
-    };
-  }
-
-  // Calculate all streaks
-  let currentStreak = 1;
-  let longestStreak = 1;
-  let streakStart = 0;
-  let longestStreakStart = 0;
-  let longestStreakEnd = 0;
-
-  for (let i = 1; i < daysWithEvents.length; i++) {
-    const prevDate = new Date(daysWithEvents[i - 1]);
-    const currDate = new Date(daysWithEvents[i]);
-
-    const daysDiff = Math.round(
-      (currDate.getTime() - prevDate.getTime()) / (24 * 60 * 60 * 1000)
-    );
-
-    if (daysDiff === 1) {
-      // Consecutive day
-      currentStreak++;
+function findStreaks(
+  days: string[],
+  today: string,
+  toPeriod: (day: string) => number
+): StreakStats["daily"] {
+  const runs: { length: number; start: string; end: string; period: number }[] = [];
+  for (const day of days) {
+    const period = toPeriod(day);
+    const run = runs.at(-1);
+    if (run && period - run.period <= 1) {
+      run.length += period - run.period;
+      run.end = day;
+      run.period = period;
     } else {
-      // Streak broken
-      if (currentStreak > longestStreak) {
-        longestStreak = currentStreak;
-        longestStreakStart = streakStart;
-        longestStreakEnd = i - 1;
-      }
-      currentStreak = 1;
-      streakStart = i;
+      runs.push({ length: 1, start: day, end: day, period });
     }
   }
 
-  // Check final streak
-  if (currentStreak > longestStreak) {
-    longestStreak = currentStreak;
-    longestStreakStart = streakStart;
-    longestStreakEnd = daysWithEvents.length - 1;
-  }
-
-  // Determine if current streak is active (last event was yesterday or today)
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const lastEventDate = new Date(daysWithEvents[daysWithEvents.length - 1]);
-  lastEventDate.setHours(0, 0, 0, 0);
-
-  const daysSinceLastEvent = Math.round(
-    (now.getTime() - lastEventDate.getTime()) / (24 * 60 * 60 * 1000)
+  const last = runs.at(-1);
+  const current = last && toPeriod(today) - last.period <= 1 ? last : undefined;
+  const longest = runs.reduce<(typeof runs)[number] | undefined>(
+    (best, run) => (best && best.length >= run.length ? best : run),
+    undefined
   );
-  const isActive = daysSinceLastEvent <= 1;
 
   return {
-    currentStreak: isActive ? currentStreak : 0,
-    longestStreak,
-    currentStreakStartDate: isActive
-      ? new Date(daysWithEvents[daysWithEvents.length - currentStreak])
-      : null,
-    currentStreakEndDate: isActive
-      ? new Date(daysWithEvents[daysWithEvents.length - 1])
-      : null,
-    longestStreakStartDate: new Date(daysWithEvents[longestStreakStart]),
-    longestStreakEndDate: new Date(daysWithEvents[longestStreakEnd]),
-    isActive
+    currentStreak: current?.length ?? 0,
+    longestStreak: longest?.length ?? 0,
+    currentStreakStartDate: current?.start ?? null,
+    currentStreakEndDate: current?.end ?? null,
+    longestStreakStartDate: longest?.start ?? null,
+    longestStreakEndDate: longest?.end ?? null,
+    isActive: Boolean(current)
   };
-}
-
-function calculateWeeklyStreaks(events: EnhancedEvent[]) {
-  // Sort events by date (oldest first)
-  const sortedEvents = [...events].sort(
-    (a, b) => a.parsedDate.getTime() - b.parsedDate.getTime()
-  );
-
-  // Group events by ISO week
-  const weekMap = new Map<string, Date[]>();
-  sortedEvents.forEach((event) => {
-    const week = getISOWeek(event.parsedDate);
-    if (!weekMap.has(week)) {
-      weekMap.set(week, []);
-    }
-    weekMap.get(week)!.push(event.parsedDate);
-  });
-
-  // Get sorted list of weeks with events
-  const weeksWithEvents = Array.from(weekMap.keys()).sort();
-
-  if (weeksWithEvents.length === 0) {
-    return {
-      currentStreak: 0,
-      longestStreak: 0,
-      currentStreakStartDate: null,
-      currentStreakEndDate: null,
-      longestStreakStartDate: null,
-      longestStreakEndDate: null,
-      isActive: false
-    };
-  }
-
-  // Calculate all streaks
-  let currentStreak = 1;
-  let longestStreak = 1;
-  let streakStart = 0;
-  let longestStreakStart = 0;
-  let longestStreakEnd = 0;
-
-  for (let i = 1; i < weeksWithEvents.length; i++) {
-    const prevWeek = weeksWithEvents[i - 1];
-    const currWeek = weeksWithEvents[i];
-
-    // Check if weeks are consecutive
-    const prevDate = new Date(parseInt(prevWeek.split("-W")[0]), 0, 1);
-    const prevWeekNum = parseInt(prevWeek.split("-W")[1]);
-    prevDate.setDate(prevDate.getDate() + (prevWeekNum - 1) * 7);
-
-    const currDate = new Date(parseInt(currWeek.split("-W")[0]), 0, 1);
-    const currWeekNum = parseInt(currWeek.split("-W")[1]);
-    currDate.setDate(currDate.getDate() + (currWeekNum - 1) * 7);
-
-    const weeksDiff = Math.round(
-      (currDate.getTime() - prevDate.getTime()) / (7 * 24 * 60 * 60 * 1000)
-    );
-
-    if (weeksDiff === 1) {
-      // Consecutive week
-      currentStreak++;
-    } else {
-      // Streak broken
-      if (currentStreak > longestStreak) {
-        longestStreak = currentStreak;
-        longestStreakStart = streakStart;
-        longestStreakEnd = i - 1;
-      }
-      currentStreak = 1;
-      streakStart = i;
-    }
-  }
-
-  // Check final streak
-  if (currentStreak > longestStreak) {
-    longestStreak = currentStreak;
-    longestStreakStart = streakStart;
-    longestStreakEnd = weeksWithEvents.length - 1;
-  }
-
-  // Determine if current streak is active (last event was within the last 2 weeks)
-  const now = new Date();
-  const currentWeek = getISOWeek(now);
-  const lastEventWeek = weeksWithEvents[weeksWithEvents.length - 1];
-
-  // Calculate weeks difference between now and last event
-  const lastDate = new Date(parseInt(lastEventWeek.split("-W")[0]), 0, 1);
-  const lastWeekNum = parseInt(lastEventWeek.split("-W")[1]);
-  lastDate.setDate(lastDate.getDate() + (lastWeekNum - 1) * 7);
-
-  const nowDate = new Date(parseInt(currentWeek.split("-W")[0]), 0, 1);
-  const nowWeekNum = parseInt(currentWeek.split("-W")[1]);
-  nowDate.setDate(nowDate.getDate() + (nowWeekNum - 1) * 7);
-
-  const weeksSinceLastEvent = Math.round(
-    (nowDate.getTime() - lastDate.getTime()) / (7 * 24 * 60 * 60 * 1000)
-  );
-  const isActive = weeksSinceLastEvent <= 1;
-
-  // Get actual dates for streaks
-  const getCurrentStreakDates = () => {
-    const endIdx = weeksWithEvents.length - 1;
-    const startIdx = endIdx - currentStreak + 1;
-    const startWeek = weeksWithEvents[startIdx];
-    const endWeek = weeksWithEvents[endIdx];
-
-    return {
-      start: new Date(
-        Math.min(...(weekMap.get(startWeek) || []).map((d) => d.getTime()))
-      ),
-      end: new Date(
-        Math.max(...(weekMap.get(endWeek) || []).map((d) => d.getTime()))
-      )
-    };
-  };
-
-  const getLongestStreakDates = () => {
-    const startWeek = weeksWithEvents[longestStreakStart];
-    const endWeek = weeksWithEvents[longestStreakEnd];
-
-    return {
-      start: new Date(
-        Math.min(...(weekMap.get(startWeek) || []).map((d) => d.getTime()))
-      ),
-      end: new Date(
-        Math.max(...(weekMap.get(endWeek) || []).map((d) => d.getTime()))
-      )
-    };
-  };
-
-  const currentDates = getCurrentStreakDates();
-  const longestDates = getLongestStreakDates();
-
-  return {
-    currentStreak: isActive ? currentStreak : 0,
-    longestStreak,
-    currentStreakStartDate: isActive ? currentDates.start : null,
-    currentStreakEndDate: isActive ? currentDates.end : null,
-    longestStreakStartDate: longestDates.start,
-    longestStreakEndDate: longestDates.end,
-    isActive
-  };
-}
-
-// Helper function to get ISO week number
-function getISOWeek(date: Date): string {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + 4 - (d.getDay() || 7));
-  const yearStart = new Date(d.getFullYear(), 0, 1);
-  const weekNo = Math.ceil(
-    ((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7
-  );
-  return `${d.getFullYear()}-W${String(weekNo).padStart(2, "0")}`;
 }
 
 // ============================================================================

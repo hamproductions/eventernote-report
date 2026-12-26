@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { EnhancedEvent } from '~/shared/types/event';
+import { getTodayJstIso } from '~/shared/utils/dateUtils';
 import { fetchJson } from '~/shared/utils/fetchJson';
 
 export interface EventRange {
@@ -36,7 +37,7 @@ export function useAttendedEvents(userId: string | null, range: EventRange, opti
   });
 
   const attended = useMemo(() => {
-    const today = options.cutoffDate ?? new Date().toISOString().slice(0, 10);
+    const today = options.cutoffDate ?? getTodayJstIso();
     return (events.data?.data.events ?? []).filter((event) => {
       const date = event.date.slice(0, 10);
       return date <= today && (!range.start || date >= range.start) && (!range.end || date <= range.end);

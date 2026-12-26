@@ -15,14 +15,15 @@ interface EventDetails {
 }
 
 export async function scrapeEventDetails(
-  eventHref: string
+  eventHref: string,
+  refresh = false
 ): Promise<EventDetails> {
   const url = `https://www.eventernote.com${eventHref}`;
 
   try {
     // Check memory cache first
     const cacheKey = `event-details:${eventHref}`;
-    const cached = cache.get<EventDetails>(cacheKey);
+    const cached = refresh ? null : cache.get<EventDetails>(cacheKey);
 
     if (cached) {
       console.log(`📦 Cache hit for event: ${eventHref}`);

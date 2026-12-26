@@ -132,26 +132,7 @@ export function useDashboardAnalytics({
       daysSinceFirst: comprehensiveAnalytics.activity.daysSinceFirst,
       weekendStats: comprehensiveAnalytics.activity.weekendStats,
       multiEventDayStats: comprehensiveAnalytics.activity.multiEventDayStats,
-      streaks: {
-        daily: {
-          currentStreak: comprehensiveAnalytics.streaks.daily.currentStreak,
-          longestStreak: comprehensiveAnalytics.streaks.daily.longestStreak,
-          currentStreakStartDate: comprehensiveAnalytics.streaks.daily.currentStreakStartDate?.toISOString() || null,
-          currentStreakEndDate: comprehensiveAnalytics.streaks.daily.currentStreakEndDate?.toISOString() || null,
-          longestStreakStartDate: comprehensiveAnalytics.streaks.daily.longestStreakStartDate?.toISOString() || null,
-          longestStreakEndDate: comprehensiveAnalytics.streaks.daily.longestStreakEndDate?.toISOString() || null,
-          isActive: comprehensiveAnalytics.streaks.daily.isActive
-        },
-        weekly: {
-          currentStreak: comprehensiveAnalytics.streaks.weekly.currentStreak,
-          longestStreak: comprehensiveAnalytics.streaks.weekly.longestStreak,
-          currentStreakStartDate: comprehensiveAnalytics.streaks.weekly.currentStreakStartDate?.toISOString() || null,
-          currentStreakEndDate: comprehensiveAnalytics.streaks.weekly.currentStreakEndDate?.toISOString() || null,
-          longestStreakStartDate: comprehensiveAnalytics.streaks.weekly.longestStreakStartDate?.toISOString() || null,
-          longestStreakEndDate: comprehensiveAnalytics.streaks.weekly.longestStreakEndDate?.toISOString() || null,
-          isActive: comprehensiveAnalytics.streaks.weekly.isActive
-        }
-      },
+      streaks: comprehensiveAnalytics.streaks,
       topVenues: comprehensiveAnalytics.topLists.topVenues,
       topArtists: comprehensiveAnalytics.topLists.topArtists,
       recentEvents: comprehensiveAnalytics.topLists.recentEvents,

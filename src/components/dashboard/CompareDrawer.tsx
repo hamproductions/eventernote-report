@@ -9,6 +9,7 @@ import { IconButton } from "~/components/ui/icon-button";
 import { Text } from "~/components/ui/text";
 import type { RecentUser } from "~/contexts/ReportContext";
 import type { EnhancedEvent } from "~/shared/types/event";
+import { getTodayJstIso } from "~/shared/utils/dateUtils";
 import { fetchJson } from "~/shared/utils/fetchJson";
 import { parseUserInput } from "~/shared/utils/parseUserInput";
 import { LoadingStatus } from "./LoadingStatus";
@@ -101,7 +102,7 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
   const otherLabel = otherProfile.data?.data.displayName || otherProfile.data?.data.username || otherId || "";
 
   const otherEvents = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTodayJstIso();
     return (other.data?.data.events ?? []).filter((event) => {
       const date = event.date.slice(0, 10);
       return date <= today && (!range.start || date >= range.start) && (!range.end || date <= range.end);

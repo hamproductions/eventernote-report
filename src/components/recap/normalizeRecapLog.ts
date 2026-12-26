@@ -1,3 +1,5 @@
+import { getTodayJstIso } from '../../shared/utils/dateUtils';
+
 export interface RecapEnhancedEvent {
   name: string;
   href?: string;
@@ -37,17 +39,6 @@ export interface NormalizedRecapResult {
   futureExcludedCount: number;
   cutoffDate: string;
   isPartialYear: boolean;
-}
-
-export function getTodayJstIso(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 function extractEventId(event: RecapEnhancedEvent, index: number): string {

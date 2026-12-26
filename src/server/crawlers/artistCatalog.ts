@@ -10,7 +10,7 @@ interface ArtistCatalog {
 const pending = new Map<string, Promise<ArtistCatalog>>();
 
 async function readPage(href: string, page: number, limit: number) {
-  const { document } = parseHTML(await readEventernote(`https://www.eventernote.com${href}/events?limit=${limit}&page=${page}&order=DESC`));
+  const { document } = parseHTML(await readEventernote(`https://www.eventernote.com${href}/events?limit=${limit}&page=${page}&order=DESC`, 1));
   const name = document.querySelector('div.span8.page h2')?.textContent?.trim()
     .replace(/のイベント・ライブ情報一覧$/, '');
   const expected = Number(document.querySelector('div.span8.page')?.textContent?.match(/(\d+)件のイベント/)?.[1]);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchRegisteredEvents } from '../attendedEvents';
+import { fetchAttendedEvents, fetchRegisteredEvents } from '../attendedEvents';
 import { readEventernote } from '../readEventernote';
 
 vi.mock('../readEventernote', () => ({ readEventernote: vi.fn() }));
@@ -39,5 +39,32 @@ describe('attendance calendar reconciliation', () => {
     );
     await expect(fetchRegisteredEvents('DemoUser', '2026-01-01', '2026-12-31'))
       .rejects.toThrow('Incomplete attendance month');
+  });
+});
+
+describe('event pages', () => {
+  const page = (date: string) => `<div class="span8 page"><h2>Event</h2></div><table class="table">
+    <tr><td>開催日時</td><td>${date}</td></tr><tr><td>開催場所</td><td>Venue</td></tr></table>`;
+  const answer = (...pages: (string | Error)[]) =>
+    vi.mocked(readEventernote).mockImplementation(async url => {
+      if (!url.includes('/events/1')) return url.includes('year=') ? month : calendar;
+      const next = pages.shift();
+      if (!next || next instanceof Error) throw next ?? new Error('No more pages');
+      return next;
+    });
+
+  it.each([
+    ['fails once', new Error('HTTP 502')],
+    ['is out of date', page('2025-12-31')]
+  ])('reads a page again when it %s', async (_, first) => {
+    answer(first, page('2026-01-01'));
+    const events = await fetchAttendedEvents('DemoUser', { startDate: '2026-01-01', endDate: '2026-12-31' });
+    expect(events.map(event => event.name)).toEqual(['Event']);
+  });
+
+  it('still refuses a date that never matches', async () => {
+    answer(page('2025-12-31'), page('2025-12-31'));
+    await expect(fetchAttendedEvents('DemoUser', { startDate: '2026-01-01', endDate: '2026-12-31' }))
+      .rejects.toThrow('Event date mismatch');
   });
 });

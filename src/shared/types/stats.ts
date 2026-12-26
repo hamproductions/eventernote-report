@@ -39,19 +39,19 @@ export interface StreakStats {
   daily: {
     currentStreak: number;
     longestStreak: number;
-    currentStreakStartDate: Date | null;
-    currentStreakEndDate: Date | null;
-    longestStreakStartDate: Date | null;
-    longestStreakEndDate: Date | null;
+    currentStreakStartDate: string | null;
+    currentStreakEndDate: string | null;
+    longestStreakStartDate: string | null;
+    longestStreakEndDate: string | null;
     isActive: boolean;
   };
   weekly: {
     currentStreak: number;
     longestStreak: number;
-    currentStreakStartDate: Date | null;
-    currentStreakEndDate: Date | null;
-    longestStreakStartDate: Date | null;
-    longestStreakEndDate: Date | null;
+    currentStreakStartDate: string | null;
+    currentStreakEndDate: string | null;
+    longestStreakStartDate: string | null;
+    longestStreakEndDate: string | null;
     isActive: boolean;
   };
 }

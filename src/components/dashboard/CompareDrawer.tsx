@@ -8,7 +8,7 @@ import { Drawer } from "~/components/ui/drawer";
 import { IconButton } from "~/components/ui/icon-button";
 import { Text } from "~/components/ui/text";
 import type { RecentUser } from "~/contexts/ReportContext";
-import type { EnhancedEvent } from "~/shared/types/event";
+import type { AttendedList, EnhancedEvent } from "~/shared/types/event";
 import { getTodayJstIso } from "~/shared/utils/dateUtils";
 import { fetchJson } from "~/shared/utils/fetchJson";
 import { parseUserInput } from "~/shared/utils/parseUserInput";
@@ -21,6 +21,7 @@ interface CompareDrawerProps {
   userId: string;
   userLabel: string;
   events: EnhancedEvent[];
+  ready: boolean;
   range: { start: string | null; end: string | null };
   rangeLabel: string;
   recentUsers: RecentUser[];
@@ -62,7 +63,7 @@ function summarize(events: EnhancedEvent[]): Summary {
   };
 }
 
-export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, range, rangeLabel, recentUsers, onOpenUser }: CompareDrawerProps) {
+export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, ready, range, rangeLabel, recentUsers, onOpenUser }: CompareDrawerProps) {
   const { t, localeTag } = useLocale();
   const [otherId, setOtherId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -79,7 +80,7 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
   if (range.start) params.set("startDate", range.start);
   if (range.end) params.set("endDate", range.end);
 
-  const other = useQuery<{ data: { events: EnhancedEvent[] } }>({
+  const other = useQuery<{ data: AttendedList }>({
     queryKey: ["events", otherId, range],
     queryFn: () => fetchJson(`/api/events/user/${encodeURIComponent(otherId!)}?${params}&wait=1`, t("Could not load events", "イベントを読み込めませんでした")),
     enabled: open && !!otherId,
@@ -100,6 +101,8 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
     staleTime: 1000 * 60 * 60
   });
   const otherLabel = otherProfile.data?.data.displayName || otherProfile.data?.data.username || otherId || "";
+
+  const unreadByOther = (other.data?.data.missing ?? 0) + (other.data?.data.unverified ?? 0);
 
   const otherEvents = useMemo(() => {
     const today = getTodayJstIso();
@@ -208,8 +211,15 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
                 </HStack>
               )}
 
-              {result && !other.isFetching && (
+              {result && !other.isFetching && !ready && (
+                <Text size="sm" color="fg.muted" role="status">{t("The comparison appears once the performers in your own report are loaded.", "自分のレポートの出演者を読み込むと、比較結果が表示されます。")}</Text>
+              )}
+
+              {result && !other.isFetching && ready && (
                 <>
+                  {unreadByOther > 0 && (
+                    <Text size="sm" role="alert">{t(`${unreadByOther} of ${otherLabel}'s events could not be read completely. Their numbers may be too low.`, `${otherLabel}さんのイベントのうち${unreadByOther}件を正しく取得できませんでした。数字は実際より少ない可能性があります。`)}</Text>
+                  )}
                   <Box as="table" w="full" fontSize="sm" className={css({ borderCollapse: "collapse", "& th, & td": { py: "2", px: "2", borderBottomWidth: "1px", borderColor: "border.subtle", textAlign: "left", verticalAlign: "top" }, "& td:not(:first-child), & th:not(:first-child)": { w: "38%" } })}>
                     <thead>
                       <tr>

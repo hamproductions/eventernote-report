@@ -17,12 +17,19 @@ interface ArtistAttendanceData {
 interface FavoriteArtistsAttendanceProps {
   artists: ArtistAttendanceData[];
   failed: string[];
+  busy: boolean;
   onRetry: () => void;
 }
 
-export function FavoriteArtistsAttendance({ artists, failed, onRetry }: FavoriteArtistsAttendanceProps) {
+export function FavoriteArtistsAttendance({ artists, failed, busy, onRetry }: FavoriteArtistsAttendanceProps) {
   const { t } = useLocale();
-  if (!artists.length) return null;
+  const notLoaded = failed.length > 0 && (
+    <HStack role="alert" gap="3" mb="3" flexWrap="wrap">
+      <Text size="sm">{t(`Favorites that did not load: ${failed.join(", ")}`, `読み込めなかったお気に入り：${failed.join("、")}`)}</Text>
+      <Button size="sm" variant="outline" disabled={busy} onClick={onRetry}>{t("Try again", "再試行")}</Button>
+    </HStack>
+  );
+  if (!artists.length) return notLoaded || null;
 
   const topArtists = [...artists].sort((a, b) => b.attended - a.attended).slice(0, 10);
   const totalAttended = topArtists.reduce((s, a) => s + a.attended, 0);
@@ -52,12 +59,7 @@ export function FavoriteArtistsAttendance({ artists, failed, onRetry }: Favorite
         </HStack>
       </Card.Header>
       <Card.Body>
-        {failed.length > 0 && (
-          <HStack role="alert" gap="3" mb="3" flexWrap="wrap">
-            <Text size="sm">{t(`Not loaded: ${failed.join(", ")}`, `読み込めなかったアーティスト：${failed.join("、")}`)}</Text>
-            <Button size="sm" variant="outline" onClick={onRetry}>{t("Try again", "再試行")}</Button>
-          </HStack>
-        )}
+        {notLoaded}
         <VStack gap="0" alignItems="stretch">
           {/* Desktop header row — hidden on mobile */}
           <HStack

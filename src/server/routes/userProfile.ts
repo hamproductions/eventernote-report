@@ -32,8 +32,9 @@ async function readProfile(userId: string): Promise<UserProfile> {
   return profile;
 }
 
-async function readProfileWithAttendance(userId: string, startDate?: string, endDate?: string) {
+async function readProfileWithAttendance(userId: string, startDate?: string, endDate?: string, refresh = false) {
   const key = `user-profile-v4:${userId.toLowerCase()}:${startDate || 'all'}:${endDate || 'all'}`;
+  if (refresh) cache.delete(key);
   const cached = cache.get<UserProfileWithAttendance>(key);
   if (cached) return cached;
   let request = pending.get(key);
@@ -117,7 +118,7 @@ export const userProfileRoutes = new Elysia({ prefix: '/user-profile' })
       try {
         const work: Promise<UserProfile> = query.basic
           ? readProfile(userId)
-          : readProfileWithAttendance(userId, startDate, endDate);
+          : readProfileWithAttendance(userId, startDate, endDate, query.refresh === '1');
         const answer = query.wait ? await answerInTime(work, WAIT_SECONDS) : { done: true as const, value: await work };
         if (!answer.done) {
           set.status = 202;
@@ -141,6 +142,7 @@ export const userProfileRoutes = new Elysia({ prefix: '/user-profile' })
         startDate: t.Optional(t.String()),
         endDate: t.Optional(t.String()),
         basic: t.Optional(t.String()),
+        refresh: t.Optional(t.String()),
         wait: t.Optional(t.String())
       })
     }

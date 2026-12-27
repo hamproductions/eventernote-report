@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AttendedList } from '~/shared/types/event';
 import { attendanceUrl } from '~/shared/utils/attendanceUrl';
@@ -12,9 +12,10 @@ export interface EventRange {
 
 /** Attended events for one person: same endpoint, cache key and date filtering as the dashboard. */
 export function useAttendedEvents(userId: string | null, range: EventRange, options: { includeProfile?: boolean; cutoffDate?: string } = {}) {
+  const reread = useRef(false);
   const events = useQuery<{ data: AttendedList }>({
     queryKey: ['events', userId, range],
-    queryFn: () => fetchJson(attendanceUrl(userId!, range, { wait: '1' }), 'Could not load events'),
+    queryFn: () => fetchJson(attendanceUrl(userId!, range, reread.current ? { refresh: '1', wait: '1' } : { wait: '1' }), 'Could not load events'),
     enabled: !!userId,
     staleTime: 1000 * 60 * 30
   });
@@ -47,7 +48,10 @@ export function useAttendedEvents(userId: string | null, range: EventRange, opti
     loaded: events.isSuccess,
     isFetching: events.isFetching,
     error: events.isError && !events.isFetching ? events.error : null,
-    retry: () => events.refetch(),
+    retry: () => {
+      reread.current = true;
+      return events.refetch().finally(() => { reread.current = false; });
+    },
     progress: progress.data,
     label: profile.data?.data.displayName || profile.data?.data.username || userId || ''
   };

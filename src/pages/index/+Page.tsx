@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { Suspense, useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { useConfig } from 'vike-react/useConfig';
 import { Box, VStack } from 'styled-system/jsx';
 import { token } from 'styled-system/tokens';
@@ -6,6 +6,7 @@ import { domToPng } from 'modern-screenshot';
 import { useReport } from '../../contexts/ReportContext';
 import { useColorMode } from '../../contexts/ColorModeContext';
 import { useLocale } from '~/contexts/LocaleContext';
+import { fetchPartsEarly, lazyPart } from '~/shared/utils/lazyPart';
 import { Button } from '~/components/ui/button';
 import { DashboardHeader } from '~/components/dashboard/DashboardHeader';
 import { FilterControls } from '~/components/dashboard/FilterControls';
@@ -19,12 +20,12 @@ import { parseUserInput } from '~/shared/utils/parseUserInput';
 import type { PeopleTab } from '~/components/dashboard/PeopleDrawer';
 import type { PosterData } from '~/components/share/SharePoster';
 
-const ReceiptPanel = lazy(() => import('~/components/receipt/ReceiptPanel').then(module => ({ default: module.ReceiptPanel })));
-const CompareDrawer = lazy(() => import('~/components/dashboard/CompareDrawer').then(module => ({ default: module.CompareDrawer })));
-const ShareImageDrawer = lazy(() => import('~/components/share/ShareImageDrawer').then(module => ({ default: module.ShareImageDrawer })));
-const PeopleDrawer = lazy(() => import('~/components/dashboard/PeopleDrawer').then(module => ({ default: module.PeopleDrawer })));
-const UpcomingSchedule = lazy(() => import('~/components/dashboard/UpcomingSchedule').then(module => ({ default: module.UpcomingSchedule })));
-const DashboardReportContent = lazy(() => import('~/components/dashboard/DashboardReportContent').then(module => ({ default: module.DashboardReportContent })));
+const ReceiptPanel = lazyPart(() => import('~/components/receipt/ReceiptPanel').then(module => module.ReceiptPanel));
+const CompareDrawer = lazyPart(() => import('~/components/dashboard/CompareDrawer').then(module => module.CompareDrawer));
+const ShareImageDrawer = lazyPart(() => import('~/components/share/ShareImageDrawer').then(module => module.ShareImageDrawer));
+const PeopleDrawer = lazyPart(() => import('~/components/dashboard/PeopleDrawer').then(module => module.PeopleDrawer));
+const UpcomingSchedule = lazyPart(() => import('~/components/dashboard/UpcomingSchedule').then(module => module.UpcomingSchedule));
+const DashboardReportContent = lazyPart(() => import('~/components/dashboard/DashboardReportContent').then(module => module.DashboardReportContent));
 
 export default function Page() {
   const { t, locale, localeTag } = useLocale();
@@ -92,11 +93,16 @@ export default function Page() {
     refresh, refreshing
   } = useReportData(userId, dateRangeKey, view === 'report');
 
+  const listLoaded = !!eventsData;
+  useEffect(() => { if (listLoaded) fetchPartsEarly(); }, [listLoaded]);
+
   const profileName = userProfileData?.data?.displayName || userProfileData?.data?.username;
   useEffect(() => {
     if (userId && eventsData?.success) rememberUser({ id: userId, name: profileName || userId });
   }, [userId, eventsData, profileName]);
 
+  const performersReady = !performersPending && !performersFailed;
+  const waitsForPerformers = filterByFavorites && !performersReady;
   const {
     filteredEvents,
     chartFilteredEvents,
@@ -106,11 +112,11 @@ export default function Page() {
     filteredArtistTotals,
     favoriteAttendanceData
   } = useDashboardAnalytics({
-    eventsData,
+    eventsData: waitsForPerformers ? undefined : eventsData,
     favoriteArtistsData,
     userProfileData,
     dateRange,
-    filterByFavorites: filterByFavorites && !performersPending,
+    filterByFavorites,
     artistsViewLimit
   });
 
@@ -204,7 +210,7 @@ export default function Page() {
   }, [debouncedSetDateRange]);
 
   const posterData = useMemo<PosterData | null>(() => {
-    if (!analytics || !chartAnalytics || !userId || performersPending) return null;
+    if (!analytics || !chartAnalytics || !userId || !performersReady) return null;
     const eventDates = chartFilteredEvents.map(event => event.date.slice(0, 10)).sort();
     const today = formatDate(todayInJapan());
     const best = [...favoriteAttendanceData].sort((a, b) => b.pct - a.pct)[0];
@@ -256,7 +262,7 @@ export default function Page() {
       favoriteBest: best && best.total >= 3 ? { name: best.name, pct: best.pct } : null,
       url: shareUrl.toString()
     };
-  }, [analytics, chartAnalytics, performersPending, chartFilteredEvents, favoriteAttendanceData, profileName, recentUsers, userId, dateRange, filterByFavorites, locale, localeTag, t]);
+  }, [analytics, chartAnalytics, performersReady, chartFilteredEvents, favoriteAttendanceData, profileName, recentUsers, userId, dateRange, filterByFavorites, locale, localeTag, t]);
 
   const resetView = () => {
     setUserId(null);
@@ -344,6 +350,9 @@ export default function Page() {
             outdated={outdated}
             performersPending={performersPending}
             performersFailed={performersFailed}
+            waitsForPerformers={waitsForPerformers}
+            onReread={refresh}
+            rereading={refreshing}
             isError={isError}
             error={error}
             isProfileLoading={isProfileLoading}
@@ -383,6 +392,7 @@ export default function Page() {
         userId={userId}
         userLabel={profileName || userId}
         events={filteredEvents}
+        ready={performersReady}
         range={dateRangeKey}
         rangeLabel={rangeLabel}
         recentUsers={recentUsers}

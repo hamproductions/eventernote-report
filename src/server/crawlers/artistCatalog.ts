@@ -39,12 +39,11 @@ async function crawlCatalog(href: string, startDate?: string, endDate?: string):
     limit === PAGE_SIZE && page === 1 ? first.events : (await readPage(href, page, limit)).events;
   let coversRange = false;
   for (let start = 0; start < expected && !coversRange; start += PAGE_SIZE) {
-    const { missing, added } = await readBlock(readRows, start, PAGE_SIZE, expected, found);
-    if (!added) throw new Error('Artist catalog is incomplete');
+    const { missing } = await readBlock(readRows, start, PAGE_SIZE, expected, found);
     await recoverRows(readRows, start, PAGE_SIZE, expected, missing, found);
+    if (found.size < Math.min(start + PAGE_SIZE, expected)) throw new Error('Artist catalog is incomplete');
     coversRange = Boolean(startDate) && [...found.values()].some(event => event.date < startDate!);
   }
-  if (!coversRange && found.size < expected) throw new Error('Artist catalog is incomplete');
   return {
     name,
     events: [...found.values()]

@@ -36,10 +36,44 @@ describe('attendance calendar', () => {
       .rejects.toThrow('Attendance calendar does not reconcile with registrations');
   });
 
-  it('rejects an empty month page', async () => {
+  it('fails when no month can be read', async () => {
     const site = new FakeEventernote(january(1));
-    vi.mocked(readEventernote).mockImplementation(async url => url.includes('year=') ? '<html></html>' : site.read(url));
-    await expect(fetchRegisteredEvents('DemoUser', '2026-01-01', '2026-12-31')).rejects.toThrow('Incomplete attendance month');
+    vi.mocked(readEventernote).mockImplementation(async url => {
+      if (url.includes('year=')) throw new Error('Eventernote returned HTTP 500');
+      return site.read(url);
+    });
+    await expect(fetchRegisteredEvents('DemoUser', '2026-01-01', '2026-12-31')).rejects.toThrow('HTTP 500');
+  });
+
+  it('keeps the other months when one cannot be read', async () => {
+    const site = new FakeEventernote([...january(3), { id: 9, date: '2026-02-03' }]);
+    vi.mocked(readEventernote).mockImplementation(async url => {
+      if (url.includes('month=1&')) throw new Error('Eventernote returned HTTP 500');
+      return site.read(url);
+    });
+    const list = await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31');
+    expect(ids(list.events)).toEqual([9]);
+    expect(list.missing).toBe(3);
+  });
+
+  it('reads a month again that failed once', async () => {
+    const site = new FakeEventernote([...january(1), { id: 9, date: '2026-02-03' }]);
+    let failed = false;
+    vi.mocked(readEventernote).mockImplementation(async url => {
+      if (url.includes('month=1&') && !failed) {
+        failed = true;
+        throw new Error('Eventernote returned HTTP 503');
+      }
+      return site.read(url);
+    });
+    expect((await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31')).events).toHaveLength(2);
+  });
+
+  it('counts the only event of a month as missing when Eventernote never shows it', async () => {
+    serve(new FakeEventernote([...january(3), { id: 9, date: '2026-02-03' }], new Set([9]), new Set([9])));
+    const list = await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31');
+    expect(list.events).toHaveLength(3);
+    expect(list.missing).toBe(1);
   });
 });
 
@@ -86,6 +120,11 @@ describe('events that Eventernote leaves out of its lists', () => {
   it('finds them in artist lists', async () => {
     serve(new FakeEventernote(january(20), new Set([5, 6, 20])));
     expect((await fetchArtistCatalog('/actors/a/7')).events).toHaveLength(20);
+  });
+
+  it('refuses an artist total that would be too low', async () => {
+    serve(new FakeEventernote([...january(10), { id: 50, date: '2025-05-05', artists: [7] }], new Set([5]), new Set([5])));
+    await expect(fetchArtistCatalog('/actors/a/7', '2026-01-01', '2026-12-31')).rejects.toThrow('Artist catalog is incomplete');
   });
 });
 

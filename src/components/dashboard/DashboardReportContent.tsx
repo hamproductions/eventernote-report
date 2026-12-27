@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Box, VStack, HStack, Grid } from 'styled-system/jsx';
 import * as Card from '~/components/ui/styled/card';
 import { Button } from '~/components/ui/button';
 import { Text } from '~/components/ui/text';
 import { useLocale } from '~/contexts/LocaleContext';
+import { lazyPart } from '~/shared/utils/lazyPart';
 import { useOnline } from '~/hooks/useOnline';
 import type { DateRange } from '~/shared/types/event';
 import type { RecentUser } from '~/contexts/ReportContext';
@@ -21,11 +22,11 @@ import { DataNotes } from './DataNotes';
 import { WhenNear } from './WhenNear';
 import { formatDashboardNumber } from './formatting';
 
-const ArtistAttendanceGrowth = lazy(() => import('./ArtistAttendanceGrowth').then(module => ({ default: module.ArtistAttendanceGrowth })));
-const DistributionCharts = lazy(() => import('./DistributionCharts').then(module => ({ default: module.DistributionCharts })));
-const EventHeatmap = lazy(() => import('./EventHeatmap').then(module => ({ default: module.EventHeatmap })));
-const RadarChart = lazy(() => import('./RadarChart').then(module => ({ default: module.RadarChart })));
-const ConnectionsSection = lazy(() => import('~/components/connections/ConnectionsSection').then(module => ({ default: module.ConnectionsSection })));
+const ArtistAttendanceGrowth = lazyPart(() => import('./ArtistAttendanceGrowth').then(module => module.ArtistAttendanceGrowth));
+const DistributionCharts = lazyPart(() => import('./DistributionCharts').then(module => module.DistributionCharts));
+const EventHeatmap = lazyPart(() => import('./EventHeatmap').then(module => module.EventHeatmap));
+const RadarChart = lazyPart(() => import('./RadarChart').then(module => module.RadarChart));
+const ConnectionsSection = lazyPart(() => import('~/components/connections/ConnectionsSection').then(module => module.ConnectionsSection));
 const PERFORMER_STATS = new Set(['uniqueArtists', 'eventsWithoutFavorites']);
 
 type DashboardAnalytics = ReturnType<typeof useDashboardAnalytics>;
@@ -43,6 +44,9 @@ interface DashboardReportContentProps {
   outdated: boolean;
   performersPending: boolean;
   performersFailed: boolean;
+  waitsForPerformers: boolean;
+  onReread: () => void;
+  rereading: boolean;
   isError: boolean;
   error?: Error | null;
   isProfileLoading: boolean;
@@ -83,6 +87,9 @@ export function DashboardReportContent({
   outdated,
   performersPending,
   performersFailed,
+  waitsForPerformers,
+  onReread,
+  rereading,
   isError,
   error,
   isProfileLoading,
@@ -123,6 +130,8 @@ export function DashboardReportContent({
   const searching = eventsData?.data.searching ?? 0;
   const loadingLabel = !performersPending
     ? t("Loading your report", "レポートを読み込み中")
+    : waitsForPerformers
+      ? t("Reading who performed, to find your favorites", "お気に入りの出演を確認するため、出演者を読み込み中")
     : searching
       ? t(`${number(searching)} more ${searching === 1 ? 'event is' : 'events are'} missing from Eventernote's list. Looking for ${searching === 1 ? 'it' : 'them'}`, `Eventernoteの一覧から抜けているイベントがあと${number(searching)}件あります。探しています`)
       : t("Your totals are ready. Reading who performed", "合計はそろいました。出演者を読み込み中");
@@ -163,10 +172,10 @@ export function DashboardReportContent({
       )}
 
       {!isFetching && eventsData && (
-        <DataNotes missing={eventsData.data.missing ?? 0} unverified={performersFailed ? 0 : eventsData.data.unverified ?? 0} performersFailed={performersFailed} onRetry={onRetryEvents} />
+        <DataNotes missing={eventsData.data.missing ?? 0} unverified={performersFailed ? 0 : eventsData.data.unverified ?? 0} performersFailed={performersFailed} busy={rereading} onRetry={performersFailed ? onRetryEvents : onReread} />
       )}
 
-      {(!isFetching || performersPending) && !isError && eventsData && !chartFilteredEvents.length && (
+      {(!isFetching || performersPending) && !isError && !waitsForPerformers && eventsData && !chartFilteredEvents.length && (
         <Card.Root>
           <Card.Body>
             <VStack gap="4" alignItems="center" py="8">
@@ -252,12 +261,13 @@ export function DashboardReportContent({
             <ReportSection id="artists" title={t("Artists & venues", "アーティスト・会場")} description={t("Who you saw most, where, and how many of a favorite's events you caught", "参加回数の多いアーティストや会場、お気に入りアーティストが出演するイベントへの参加状況を表示します。") }>
               {performersPending ? performersLoading : (
                 <WhenNear minH="900px">
-                  {favoriteAttendanceData.length > 0 && <FavoriteArtistsAttendance artists={favoriteAttendanceData} failed={userProfileData?.data?.failedArtists ?? []} onRetry={onRetryProfile} />}
+                  {withPerformers && <FavoriteArtistsAttendance artists={favoriteAttendanceData} failed={userProfileData?.data?.failedArtists ?? []} busy={isProfileFetching} onRetry={onRetryProfile} />}
                   <ManualArtistAttendance key={userId} userId={userId} dateRange={dateRange} />
-                  {chartAnalytics && (
+                  {performersFailed && <Text size="sm" color="fg.muted">{t("Rankings appear once the performers are loaded.", "出演者を読み込むと、ランキングが表示されます。")}</Text>}
+                  {withPerformers && chartAnalytics && (
                     <DistributionCharts topVenues={chartAnalytics.topVenues} topArtists={chartAnalytics.topArtists} totalEvents={chartAnalytics.totalEvents} />
                   )}
-                  {chartAnalytics && (
+                  {withPerformers && chartAnalytics && (
                     <TopArtistsVenues
                       artistMap={chartAnalytics.artistMap}
                       venueMap={chartAnalytics.venueMap}
@@ -280,7 +290,7 @@ export function DashboardReportContent({
             </ReportSection>
 
             <ReportSection id="connections" title={t("Connections", "共演アーティスト")} description={t("See which artists perform together. Compare with someone to find artists in both histories.", "一緒に出演することが多いアーティストを表示します。ほかの人と比べて、共通する出演者を確認できます。") }>
-              {performersPending ? performersLoading : <WhenNear minH="560px"><ConnectionsSection key={userId} userId={userId} userLabel={profileName || userId} events={filteredEvents} range={dateRangeKey} recentUsers={recentUsers} /></WhenNear>}
+              {performersPending ? performersLoading : withPerformers && <WhenNear minH="560px"><ConnectionsSection key={userId} userId={userId} userLabel={profileName || userId} events={filteredEvents} range={dateRangeKey} recentUsers={recentUsers} /></WhenNear>}
             </ReportSection>
 
             {chartAnalytics && (

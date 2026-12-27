@@ -8,6 +8,7 @@ import { readEventernote } from './readEventernote';
 const ORIGIN = 'https://www.eventernote.com';
 const HOUR = 60 * 60;
 const FULL_LIST_MONTHS = 24;
+const FIRST_MONTH = '2000-01';
 const MONTHS_AT_ONCE = 4;
 
 export interface RegisteredList {
@@ -96,6 +97,7 @@ interface OpenMonth {
   month: CalendarMonth;
   found: Map<string, EnhancedEvent>;
   missing: number;
+  error?: unknown;
 }
 
 const monthReader = (month: CalendarMonth) => async (limit: number, page: number) =>
@@ -103,14 +105,19 @@ const monthReader = (month: CalendarMonth) => async (limit: number, page: number
 
 async function readMonth(month: CalendarMonth): Promise<OpenMonth> {
   const found = new Map<string, EnhancedEvent>();
-  const { missing } = await readBlock(monthReader(month), 0, blockSize(month.count), month.count, found);
-  if (month.count && !found.size) throw new Error(`Incomplete attendance month: ${month.key}`);
-  return { month, found, missing };
+  try {
+    const { missing } = await readBlock(monthReader(month), 0, blockSize(month.count), month.count, found);
+    return { month, found, missing };
+  } catch (error) {
+    return { month, found, missing: month.count, error };
+  }
 }
 
 async function recoverMonth({ month, found, missing }: OpenMonth): Promise<void> {
+  const size = blockSize(month.count);
   try {
-    await recoverRows(monthReader(month), 0, blockSize(month.count), month.count, missing, found);
+    const open = found.size ? missing : (await readBlock(monthReader(month), 0, size, month.count, found)).missing;
+    await recoverRows(monthReader(month), 0, size, month.count, open, found);
   } catch (error) {
     console.error(`Could not recover every event of ${month.key}:`, error instanceof Error ? error.message : error);
   }
@@ -173,6 +180,8 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
     update(read);
     if (read.missing > 0) incomplete.push(read);
   });
+  const failed = incomplete.find(read => read.error);
+  if (failed && ![...lists.values()].some(({ events }) => events.length)) throw failed.error;
   if (incomplete.length) {
     firstLists.set(key, joinMonths());
     await inParallel(incomplete, async month => {
@@ -227,9 +236,11 @@ export function registeredLoadedAt(userId: string, startDate?: string, endDate?:
 export function forgetRegisteredEvents(userId: string, startDate?: string, endDate?: string): void {
   cache.delete(listKey(userId, startDate, endDate));
   cache.delete(loadedAtKey(userId, startDate, endDate));
-  const last = endDate ? new Date(`${endDate}T00:00:00Z`) : new Date();
-  for (let offset = 0; offset < 13; offset++) {
-    const month = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() - offset, 1)).toISOString().slice(0, 7);
-    if (!startDate || month >= startDate.slice(0, 7)) cache.delete(monthKey(userId, month));
+  const from = startDate?.slice(0, 7) ?? FIRST_MONTH;
+  const year = Number(endDate?.slice(0, 4) ?? new Date().getUTCFullYear() + 1);
+  for (let index = 11; ; index--) {
+    const month = new Date(Date.UTC(year, index, 1)).toISOString().slice(0, 7);
+    if (month < from) break;
+    cache.delete(monthKey(userId, month));
   }
 }

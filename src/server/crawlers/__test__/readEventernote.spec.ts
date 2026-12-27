@@ -91,16 +91,31 @@ describe('readEventernote', () => {
     expect((await requests).filter(result => result.status === 'rejected')).toHaveLength(0);
   });
 
-  it('stops asking for a while when Eventernote refuses', async () => {
+  it('waits and goes on when Eventernote refuses once', async () => {
+    vi.useFakeTimers();
+    let count = 0;
+    const fetch = vi.fn(async () => ++count === 1 ? new Response('', { status: 429 }) : new Response('event'));
+    vi.stubGlobal('fetch', fetch);
+    const { readEventernote } = await import('../readEventernote');
+    const requests = Promise.allSettled(Array.from({ length: 20 }, (_, index) =>
+      readEventernote(`https://www.eventernote.com/events/${index}`)
+    ));
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(fetch.mock.calls.length).toBeLessThanOrEqual(4);
+    await vi.runAllTimersAsync();
+    expect((await requests).filter(result => result.status === 'rejected')).toHaveLength(0);
+  });
+
+  it('gives up when Eventernote keeps refusing', async () => {
     vi.useFakeTimers();
     const fetch = vi.fn(async () => new Response('', { status: 429 }));
     vi.stubGlobal('fetch', fetch);
     const { readEventernote } = await import('../readEventernote');
-    const settled = Promise.allSettled(Array.from({ length: 20 }, (_, index) =>
+    const requests = Promise.allSettled(Array.from({ length: 40 }, (_, index) =>
       readEventernote(`https://www.eventernote.com/events/${index}`)
     ));
-    await vi.advanceTimersByTimeAsync(10000);
-    await settled;
-    expect(fetch.mock.calls.length).toBeLessThanOrEqual(4);
+    await vi.runAllTimersAsync();
+    expect((await requests).every(result => result.status === 'rejected')).toBe(true);
+    expect(fetch.mock.calls.length).toBeLessThanOrEqual(12);
   });
 });

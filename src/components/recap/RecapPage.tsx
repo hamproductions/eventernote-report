@@ -94,7 +94,9 @@ export function RecapPage() {
     [activeUserId, events, favoriteNames, favoritesOnly, previous.loaded, previous.events, excludedIds]
   );
 
-  const askFirst = loaded && incomplete > 0 && acceptedFor !== activeUserId;
+  const unread = incomplete + previous.incomplete;
+  const rereading = isFetching || previous.isFetching;
+  const askFirst = loaded && unread > 0 && acceptedFor !== activeUserId;
   const viewing = Boolean(!askFirst && loaded && !loading && !error && !favorites.isError && normalized?.elapsedCount);
   const attendance = useRecapArtistAttendance(
     activeUserId,
@@ -394,10 +396,10 @@ export function RecapPage() {
 
       {askFirst && !loading && !error && !favorites.isError && (
         <section style={{ maxWidth: '420px', textAlign: 'center', padding: '32px 16px' }} role="alert">
-          <p style={{ margin: '0 0 16px', color: '#EFEFF4', lineHeight: 1.6 }}>{t.incomplete(incomplete)}</p>
+          <p style={{ margin: '0 0 16px', color: '#EFEFF4', lineHeight: 1.6 }}>{t.incomplete(unread)}</p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button type="button" disabled={isFetching} onClick={() => retry()} style={{ background: activePalette.blue, color: '#FFFFFF', border: 0, borderRadius: '6px', padding: '8px 16px', minHeight: '44px', fontWeight: 700, fontSize: '16px', cursor: 'pointer', opacity: isFetching ? 0.6 : 1 }}>
-              {isFetching ? t.retrying : t.retry}
+            <button type="button" disabled={rereading} onClick={() => { if (incomplete) retry(); if (previous.incomplete) previous.retry(); }} style={{ background: activePalette.blue, color: '#FFFFFF', border: 0, borderRadius: '6px', padding: '8px 16px', minHeight: '44px', fontWeight: 700, fontSize: '16px', cursor: 'pointer', opacity: rereading ? 0.6 : 1 }}>
+              {rereading ? t.retrying : t.retry}
             </button>
             <button type="button" onClick={() => setAcceptedFor(activeUserId)} style={{ background: 'transparent', color: '#EFEFF4', border: '1px solid #666666', borderRadius: '6px', padding: '8px 16px', minHeight: '44px', fontWeight: 700, fontSize: '16px', cursor: 'pointer' }}>
               {t.showAnyway}

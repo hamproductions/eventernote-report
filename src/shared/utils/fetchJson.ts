@@ -1,10 +1,7 @@
+import { backOnline, pause } from './connection';
+
 const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 8000, 8000, 8000];
 const RATE_LIMIT_TRIES = 4;
-
-const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const backOnline = () => navigator.onLine
-  ? Promise.resolve()
-  : new Promise<void>(resolve => window.addEventListener('online', () => resolve(), { once: true }));
 
 /**
  * Reads an API answer. The server answers 202 while it still collects a report, so asking again
@@ -28,7 +25,7 @@ export async function fetchJson<T>(url: string, fallbackMessage: string): Promis
     }
     if (response && result && response.ok && result.success !== false) return result as T;
     const answered = response && result;
-    if (!answered && (!response || response.status >= 500) && lost < RECONNECT_DELAYS_MS.length) {
+    if (!answered && (!response || response.ok || response.status >= 500) && lost < RECONNECT_DELAYS_MS.length) {
       await backOnline();
       await pause(RECONNECT_DELAYS_MS[lost++]);
       continue;

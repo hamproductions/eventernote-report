@@ -7,6 +7,7 @@ const LARGE_LIST_MS = 40_000;
 const RETRY_DELAYS_MS = [1000, 4000];
 const FAILURES_BEFORE_PAUSE = 4;
 const SHORT_PAUSE_MS = 3000;
+const REFUSED_PAUSE_MS = 10_000;
 const PAUSE_MS = 20_000;
 const waiting: { priority: number; resolve: () => void; reject: (error: Error) => void }[] = [];
 const pending = new Map<string, Promise<string>>();
@@ -56,14 +57,14 @@ async function readWithRetries(url: string, priority: number): Promise<string> {
 function noteFailure(refused = false) {
   if (Date.now() < pausedUntil) return;
   failuresInRow++;
-  if (!refused && failuresInRow < 2 * FAILURES_BEFORE_PAUSE) {
-    if (failuresInRow === FAILURES_BEFORE_PAUSE) resumeAt = Date.now() + SHORT_PAUSE_MS;
+  if (failuresInRow < 2 * FAILURES_BEFORE_PAUSE) {
+    if (refused) resumeAt = Date.now() + REFUSED_PAUSE_MS;
+    else if (failuresInRow === FAILURES_BEFORE_PAUSE) resumeAt = Math.max(resumeAt, Date.now() + SHORT_PAUSE_MS);
     return;
   }
   failuresInRow = 0;
   pausedUntil = Date.now() + PAUSE_MS;
   for (const request of waiting.splice(0)) request.reject(pauseError());
-  if (refused) return;
   running.abort();
   running = new AbortController();
 }
@@ -114,9 +115,9 @@ async function read(url: string, priority: number): Promise<string> {
       return body;
     }
     const message = `Eventernote returned HTTP ${response.status}`;
-    if (response.status === 429 || response.status === 503) noteFailure(true);
-    else if (response.status >= 500) noteFailure();
-    throw response.status >= 500 ? new Error(message) : new NotRetryable(message);
+    if (response.status !== 429 && response.status < 500) throw new NotRetryable(message);
+    noteFailure(response.status === 429);
+    throw new Error(message);
   } finally {
     const next = waiting.shift();
     if (next) next.resolve();

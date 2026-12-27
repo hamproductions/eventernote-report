@@ -193,6 +193,9 @@ export function ConnectionsSection({ userId, userLabel, events, range, recentUse
           total={them.progress?.stage === "details" ? them.progress.total : undefined}
         />
       )}
+      {comparing && them.incomplete > 0 && (
+        <Text size="sm" role="alert">{t(them.incomplete + " of " + nameB + "'s events could not be read completely.", nameB + "さんのイベントのうち" + them.incomplete + "件を正しく取得できませんでした。")}</Text>
+      )}
       {failure && (
         <HStack gap="3" flexWrap="wrap" role="alert">
           <Text size="sm" color="fg.error">{failure.message.includes("HTTP 404") ? t('No Eventernote user called "' + otherId + '".', "「" + otherId + "」というEventernoteユーザーは見つかりません。") : t("Couldn't load " + otherId + ": " + failure.message + ".", otherId + "を読み込めませんでした。再試行してください。")}</Text>

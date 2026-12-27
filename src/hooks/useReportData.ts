@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   DashboardEventsResponse,
@@ -17,6 +17,7 @@ export function useReportData(userId: string | null, range: EventRange, active: 
   const { t } = useLocale();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  const rereadProfile = useRef(false);
   const enabled = !!userId && active;
   const failed = t('Could not load events', 'イベントを読み込めませんでした');
 
@@ -52,7 +53,7 @@ export function useReportData(userId: string | null, range: EventRange, active: 
 
   const profile = useQuery<DashboardUserProfileResponse>({
     queryKey: ['userProfile', userId, range],
-    queryFn: () => fetchJson(attendanceUrl(userId!, range, { wait: '1' }, 'user-profile'), t('Could not load favorite attendance', 'お気に入りアーティストの参加状況を読み込めませんでした')),
+    queryFn: () => fetchJson(attendanceUrl(userId!, range, rereadProfile.current ? { refresh: '1', wait: '1' } : { wait: '1' }, 'user-profile'), t('Could not load favorite attendance', 'お気に入りアーティストの参加状況を読み込めませんでした')),
     enabled,
     staleTime: HALF_HOUR
   });
@@ -86,7 +87,10 @@ export function useReportData(userId: string | null, range: EventRange, active: 
     isProfileLoading: profile.isLoading,
     isProfileFetching: profile.isFetching,
     profileError: profile.error,
-    retryProfile: () => { profile.refetch(); },
+    retryProfile: () => {
+      rereadProfile.current = true;
+      profile.refetch().finally(() => { rereadProfile.current = false; });
+    },
     refresh,
     refreshing
   };

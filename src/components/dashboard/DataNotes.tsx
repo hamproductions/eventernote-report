@@ -8,15 +8,16 @@ interface DataNotesProps {
   missing: number;
   unverified: number;
   performersFailed: boolean;
+  busy: boolean;
   onRetry: () => void;
 }
 
-export function DataNotes({ missing, unverified, performersFailed, onRetry }: DataNotesProps) {
+export function DataNotes({ missing, unverified, performersFailed, busy, onRetry }: DataNotesProps) {
   const { t } = useLocale();
   const notes = [
     missing > 0 && t(
-      `Eventernote counts ${missing} more ${missing === 1 ? 'event' : 'events'} here but does not show us which. The totals are too low by that many.`,
-      `Eventernoteの件数にはあと${missing}件ありますが、内容を取得できませんでした。合計はその分少なくなっています。`
+      `Eventernote counts ${missing} more ${missing === 1 ? 'event' : 'events'} here but does not show us which. The totals may be too low by up to that many.`,
+      `Eventernoteの件数にはあと${missing}件ありますが、内容を取得できませんでした。合計は最大でその件数だけ少ない可能性があります。`
     ),
     unverified > 0 && t(
       `Performers of ${unverified} ${unverified === 1 ? 'event' : 'events'} could not be read. Artist numbers may be too low.`,
@@ -35,7 +36,7 @@ export function DataNotes({ missing, unverified, performersFailed, onRetry }: Da
       <VStack gap="1" alignItems="flex-start" flex="1" minW="0">
         {notes.map(note => <Text key={note} size="sm">{note}</Text>)}
       </VStack>
-      <Button size="sm" variant="outline" flexShrink="0" onClick={onRetry}>{t('Try again', '再試行')}</Button>
+      <Button size="sm" variant="outline" flexShrink="0" disabled={busy} onClick={onRetry}>{t('Try again', '再試行')}</Button>
     </HStack>
   );
 }

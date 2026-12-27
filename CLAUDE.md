@@ -588,7 +588,7 @@ Attendance crawling must reconcile calendar month counts with source registratio
 
 Read names, venues, and performers from each event detail page because list associations can be incorrect or stale (about 5% of rows). Verify named artists by actor ID and catalog event intersection. Compare inclusive Japan calendar dates for attendance filters and denominators. Artist appearance sums are not unique event totals.
 
-A report never fails because one page fails. What could not be read is counted (`missing` events, `unverified` performers, `failedArtists`), shown on the page with a retry, and cached for two minutes at most. An empty month page or a calendar that does not add up still raises an error.
+A report never fails because one page fails. What could not be read is counted (`missing` events, `unverified` performers, `failedArtists`), shown on the page with a retry, and cached for two minutes at most. Only a calendar that does not add up, or an account of which no month can be read, raises an error.
 
 Every Eventernote request goes through `readEventernote` (max 4 concurrent, one start per 125 ms, identifying User-Agent, retries, a pause when Eventernote is down); never call `fetch` on Eventernote directly. Registration counts come from the list row `div.note_count p`, not detail pages. Past-event details are cached for 30 days, complete months for 7 days as long as the calendar count stays the same.
 

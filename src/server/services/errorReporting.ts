@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/bun';
-import { MissingPage } from '../crawlers/readEventernote';
+import { MissingPage, TooBusy } from '../crawlers/readEventernote';
 import { sanitizeErrorEvent } from '../../shared/errorReporting';
 
 const enabled = process.env.NODE_ENV === 'production' && Boolean(process.env.SENTRY_DSN) && process.env.DO_NOT_TRACK !== '1';
@@ -19,6 +19,6 @@ if (enabled) {
 }
 
 export function reportServerError(error: unknown, operation: string) {
-  if (!enabled || error instanceof MissingPage) return;
+  if (!enabled || error instanceof MissingPage || error instanceof TooBusy) return;
   Sentry.captureException(error, { tags: { operation } });
 }

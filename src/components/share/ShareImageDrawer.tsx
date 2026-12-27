@@ -6,15 +6,17 @@ import { Button } from "~/components/ui/button";
 import { Drawer } from "~/components/ui/drawer";
 import { IconButton } from "~/components/ui/icon-button";
 import { Text } from "~/components/ui/text";
+import { IncompleteNote } from "~/components/dashboard/IncompleteNote";
 import { LoadingStatus } from "~/components/dashboard/LoadingStatus";
 import { PillGroup } from "~/components/dashboard/PillGroup";
 import { SharePoster, type PosterData, type PosterTheme } from "./SharePoster";
 import { useLocale } from "~/contexts/LocaleContext";
 
-export function ShareImageDrawer({ open, onOpenChange, data }: {
+export function ShareImageDrawer({ open, onOpenChange, data, unread }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   data: PosterData | null;
+  unread: number;
 }) {
   const { t } = useLocale();
   const posterRef = useRef<HTMLDivElement>(null);
@@ -98,6 +100,7 @@ export function ShareImageDrawer({ open, onOpenChange, data }: {
                   <Button onClick={download} disabled={!image || rendering}><Download /> {t("Save PNG", "PNGを保存")}</Button>
                 </HStack>
               </HStack>
+              {data && <IncompleteNote count={unread} />}
               {rendering && <LoadingStatus compact label={t("Drawing image", "画像を作成中")} />}
               {error && <Text size="sm" color="fg.error" role="alert">{error}</Text>}
               {!data && <Text size="sm" color="fg.muted">{t("Load a report first.", "先にレポートを読み込んでください。")}</Text>}

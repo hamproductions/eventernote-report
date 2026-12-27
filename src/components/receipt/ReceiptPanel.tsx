@@ -18,6 +18,7 @@ import { Drawer } from '~/components/ui/drawer';
 import { IconButton } from '~/components/ui/icon-button';
 import { Switch } from '~/components/ui/switch';
 import { Text } from '~/components/ui/text';
+import { IncompleteNote, unreadEvents } from '~/components/dashboard/IncompleteNote';
 import { LoadingStatus } from '~/components/dashboard/LoadingStatus';
 import { PillGroup } from '~/components/dashboard/PillGroup';
 import { useLocale } from '~/contexts/LocaleContext';
@@ -125,7 +126,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
 
   const futurePeriod = !!period.start && period.start > formatDate(new Date());
 
-  const { data, isFetching, error } = useQuery<{ data: { events: EnhancedEvent[] } }>({
+  const { data, isFetching, error } = useQuery<{ data: { events: EnhancedEvent[]; missing?: number; unverified?: number } }>({
     queryKey: ['events', userId, { start: period.start, end: period.end }],
     queryFn: () => fetchJson(attendanceUrl(userId, period, { wait: '1' }), t('Could not load events', 'イベントを読み込めませんでした')),
     enabled: open && !futurePeriod,
@@ -417,6 +418,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
 
               <VStack gap="3" alignItems="stretch" minW="0">
                 {isFetching && <LoadingStatus label={t('Loading events', 'イベントを読み込み中')} detail={period.label} />}
+                {!isFetching && <IncompleteNote count={unreadEvents(data?.data)} />}
                 {error && <Text color="fg.error" role="alert">{t('Could not load events. Try again or pick another period.', 'イベントを読み込めませんでした。期間を変更して再試行してください。')}</Text>}
                 {futurePeriod && <Text size="sm" color="fg.muted">{t("This period hasn't started yet.", 'この期間はまだ始まっていません。')}</Text>}
                 <Box

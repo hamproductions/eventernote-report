@@ -6,7 +6,7 @@ import { fetchFirstList, fetchRegisteredEvents, fetchRegisteredList } from '../r
 import { fetchUserProfile } from '../userProfile';
 import { FakeEventernote, type FakeEvent } from './fakeEventernote';
 
-vi.mock('../readEventernote', () => ({ readEventernote: vi.fn() }));
+vi.mock('../readEventernote', async original => ({ ...await original<typeof import('../readEventernote')>(), readEventernote: vi.fn() }));
 vi.mock('../../services/cache', () => ({ cache: { get: () => null, set: vi.fn() } }));
 
 const serve = (site: FakeEventernote) =>
@@ -130,6 +130,22 @@ describe('events that Eventernote leaves out of its lists', () => {
   it('does not take a broken artist page for an artist without events', async () => {
     vi.mocked(readEventernote).mockResolvedValue('<div class="span8 page"><h2>Artist 9のイベント・ライブ情報一覧</h2></div>');
     await expect(fetchArtistCatalog('/actors/a/9')).rejects.toThrow('Artist catalog not found');
+  });
+
+  it('reads four artist lists at once, lets forty wait and refuses the rest', async () => {
+    const site = new FakeEventernote(january(1));
+    const open: (() => void)[] = [];
+    vi.mocked(readEventernote).mockImplementation(url => new Promise(resolve => open.push(() => resolve(site.read(url)))));
+    const lists = Array.from({ length: 45 }, (_, index) => fetchArtistCatalog(`/actors/a/${100 + index}`));
+    await expect(lists[44]).rejects.toThrow('Too many artist lists are waiting');
+    expect(open).toHaveLength(4);
+    for (let read = 0; read < 44; read++) {
+      await vi.waitFor(() => expect(open.length).toBeGreaterThan(0));
+      open.shift()!();
+    }
+    expect(await Promise.all(lists.slice(0, 44))).toHaveLength(44);
+    vi.mocked(readEventernote).mockImplementation(async url => site.read(url));
+    expect((await fetchArtistCatalog('/actors/a/200')).name).toBe('Artist 200');
   });
 
   it('refuses an artist total that would be too low', async () => {

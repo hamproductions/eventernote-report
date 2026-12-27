@@ -1,7 +1,7 @@
 import { parseHTML } from 'linkedom';
 import { cache } from '../services/cache';
 import { readBlock, recoverRows } from './completeList';
-import { readEventernote } from './readEventernote';
+import { readEventernote, TooBusy } from './readEventernote';
 
 interface CatalogEvent {
   href: string;
@@ -15,6 +15,24 @@ interface ArtistCatalog {
 
 const PAGE_SIZE = 128;
 const pending = new Map<string, Promise<ArtistCatalog>>();
+const LISTS_AT_ONCE = 4;
+const MAX_LISTS_WAITING = 40;
+const listsWaiting: (() => void)[] = [];
+let listsActive = 0;
+
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (listsActive >= LISTS_AT_ONCE) {
+    if (listsWaiting.length >= MAX_LISTS_WAITING) throw new TooBusy('Too many artist lists are waiting; retry later');
+    await new Promise<void>(resolve => listsWaiting.push(resolve));
+  } else listsActive++;
+  try {
+    return await work();
+  } finally {
+    const next = listsWaiting.shift();
+    if (next) next();
+    else listsActive--;
+  }
+}
 
 async function readPage(href: string, page: number, limit: number) {
   const { document } = parseHTML(await readEventernote(`https://www.eventernote.com${href}/events?limit=${limit}&page=${page}&order=DESC`, 1));
@@ -67,7 +85,7 @@ export async function fetchArtistCatalog(href: string, startDate?: string, endDa
   if (cached) return cached;
   let request = pending.get(key);
   if (!request) {
-    request = crawlCatalog(href, startDate, endDate).then(result => {
+    request = inTurn(() => crawlCatalog(href, startDate, endDate)).then(result => {
       cache.set(key, result, 6 * 60 * 60);
       return result;
     }).finally(() => pending.delete(key));

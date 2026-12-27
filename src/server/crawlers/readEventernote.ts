@@ -20,6 +20,8 @@ let running = new AbortController();
 
 class NotRetryable extends Error {}
 
+export class TooBusy extends Error {}
+
 export class MissingPage extends NotRetryable {}
 
 const pauseError = () => new NotRetryable('Eventernote is not answering right now; retry later');

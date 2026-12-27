@@ -19,6 +19,10 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+const parseEntry = (raw: string): CacheEntry<any> => JSON.parse(raw, (name, value) =>
+  name === 'parsedDate' && typeof value === 'string' ? new Date(value) : value
+);
+
 class MemoryCache {
   private cache = new Map<string, CacheEntry<any>>();
   private sizes = new Map<string, number>();
@@ -47,7 +51,7 @@ class MemoryCache {
       expiresAt: Date.now() + ttlSeconds * 1000
     };
     const serialized = JSON.stringify(entry);
-    this.remember(key, entry, serialized.length);
+    this.remember(key, parseEntry(serialized), serialized.length);
     const targetPath = cachePath(key);
     const tempPath = `${targetPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     try {
@@ -70,9 +74,7 @@ class MemoryCache {
     } else {
       try {
         const raw = readFileSync(cachePath(key), 'utf8');
-        entry = JSON.parse(raw, (name, value) =>
-          name === 'parsedDate' && typeof value === 'string' ? new Date(value) : value
-        );
+        entry = parseEntry(raw);
         if (entry && Number.isFinite(entry.expiresAt)) this.remember(key, entry, raw.length);
         else entry = undefined;
       } catch {

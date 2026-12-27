@@ -592,6 +592,8 @@ A report never fails because one page fails. What could not be read is counted (
 
 Every Eventernote request goes through `readEventernote` (max 4 concurrent, one start per 125 ms, identifying User-Agent, retries, a pause when Eventernote is down); never call `fetch` on Eventernote directly. Registration counts come from the list row `div.note_count p`, not detail pages. Past-event details are cached for 30 days, complete months for 7 days as long as the calendar count stays the same.
 
+The memory cache keeps a copy parsed from its JSON, never the crawled object: strings cut from a page keep the whole page in memory. Artist lists are read four at once with forty waiting; more are refused (`TooBusy`) and shown as failed with a retry.
+
 Long work answers `202` after 20 seconds (`answerInTime`), and `fetchJson` asks again, so the same crawl goes on after a lost connection. Only connection loss, proxy errors and `429` are repeated by themselves; a failed Eventernote answer shows an error with a manual retry. Totals are shown from the event list before the performers are known; anything that needs performers waits for them. Load the whole history only when the visitor reaches the section that needs it.
 
 The look of イベノまとめ is frozen: layout, colours, motion, sound and page texts stay as they are. Only the type criteria in `viewer/selected/identity.js` may change. A type is chosen by comparing each axis with the distribution of real accounts (`EVENTERS`), never by comparing raw percentages of different axes, because a usual DD score is far above a usual weekday share. 遠征 counts events outside the main region, ハシゴ counts dates with two or more venues.

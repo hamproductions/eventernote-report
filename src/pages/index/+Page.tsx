@@ -12,6 +12,7 @@ import { DashboardHeader } from '~/components/dashboard/DashboardHeader';
 import { FilterControls } from '~/components/dashboard/FilterControls';
 import { DashboardUserEntry } from '~/components/dashboard/DashboardUserEntry';
 import { useDashboardAnalytics } from '~/components/dashboard/useDashboardAnalytics';
+import { unreadEvents } from '~/components/dashboard/IncompleteNote';
 import { formatDate, todayInJapan } from '~/shared/utils/dateUtils';
 import { formatDashboardDate, formatDashboardNumber } from '~/components/dashboard/formatting';
 import { useOpened } from '~/hooks/useOpened';
@@ -390,7 +391,7 @@ export default function Page() {
       </VStack>
 
       <Suspense>
-      {shareOpened && <ShareImageDrawer open={shareOpen} onOpenChange={setShareOpen} data={posterData} />}
+      {shareOpened && <ShareImageDrawer open={shareOpen} onOpenChange={setShareOpen} data={posterData} unread={unreadEvents(eventsData?.data)} />}
 
       {compareOpened && <CompareDrawer
         open={compareOpen}

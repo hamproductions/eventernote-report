@@ -7,11 +7,18 @@ import { connect } from 'elysia-connect-middleware';
 import { renderPage } from 'vike/server';
 import { eventRoutes, statsRoutes, healthRoute, favoriteArtistsRoutes, userProfileRoutes, artistRoutes, placeRoutes } from './routes';
 import { rateLimit } from './services/rateLimit';
+import { isCatalogStored } from './crawlers/artistCatalog';
 import { reportServerError } from './services/errorReporting';
 
 const PORT = process.env.PORT || 3002;
 const isProduction = process.env.NODE_ENV === 'production';
 const root = process.cwd();
+
+const isStoredCatalog = ({ pathname, searchParams }: URL) => pathname === '/api/artists/catalog' && isCatalogStored(
+  searchParams.get('href') ?? '',
+  searchParams.get('startDate') ?? undefined,
+  searchParams.get('endDate') ?? undefined
+);
 
 const app = new Elysia();
 const redirectMatome = ({ request }: { request: Request }) => {
@@ -67,7 +74,7 @@ app
   // API routes
   .group('/api', (api) =>
     api
-      .use(rateLimit())
+      .use(rateLimit({ isFree: isStoredCatalog }))
       .use(eventRoutes)
       .use(statsRoutes)
       .use(favoriteArtistsRoutes)

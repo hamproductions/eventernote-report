@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { RateLimiter } from '../rateLimit';
+import { Elysia } from 'elysia';
+import { RateLimiter, rateLimit } from '../rateLimit';
 
 describe('RateLimiter', () => {
   beforeEach(() => {
@@ -67,5 +68,28 @@ describe('RateLimiter', () => {
     limiter.cleanup();
 
     expect(limiter.size).toBe(1);
+  });
+});
+
+describe('rateLimit', () => {
+  const statuses = async (app: { handle: (request: Request) => Promise<Response> }, count: number, path: string) => {
+    const answers = await Promise.all(Array.from({ length: count }, () => app.handle(new Request(`http://localhost${path}`))));
+    return answers.map(({ status }) => status);
+  };
+  const server = () => new Elysia()
+    .use(rateLimit({ isFree: ({ pathname }) => pathname === '/stored' }))
+    .get('/stored', () => 'stored')
+    .get('/fresh', () => 'fresh');
+
+  it('serves an account with more than a hundred favourites without refusing one', async () => {
+    expect(new Set(await statuses(server(), 300, '/fresh'))).toEqual(new Set([200]));
+  });
+
+  it('never refuses a stored answer', async () => {
+    expect(new Set(await statuses(server(), 2000, '/stored'))).toEqual(new Set([200]));
+  });
+
+  it('still stops a flood', async () => {
+    expect((await statuses(server(), 700, '/fresh')).filter(status => status === 429)).toHaveLength(100);
   });
 });

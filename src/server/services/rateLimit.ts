@@ -46,7 +46,14 @@ export class RateLimiter {
   }
 }
 
-export const rateLimit = (maxRequests = 240, windowMs = 60_000) => {
+interface RateLimitOptions {
+  maxRequests?: number;
+  windowMs?: number;
+  isFree?: (url: URL) => boolean;
+}
+
+// The Eventernote queue lets through at most 480 pages a minute, so one visitor alone stays below this limit.
+export const rateLimit = ({ maxRequests = 600, windowMs = 60_000, isFree = () => false }: RateLimitOptions = {}) => {
   const limiter = new RateLimiter(maxRequests, windowMs);
 
   setInterval(() => limiter.cleanup(), 5 * 60 * 1000);
@@ -54,7 +61,8 @@ export const rateLimit = (maxRequests = 240, windowMs = 60_000) => {
   return new Elysia({ name: 'rateLimit' }).onBeforeHandle(
     { as: 'scoped' },
     ({ request, server, set }) => {
-      if (new URL(request.url).pathname.endsWith('/progress')) return;
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/progress') || isFree(url)) return;
       const key =
         request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
         server?.requestIP(request)?.address ??

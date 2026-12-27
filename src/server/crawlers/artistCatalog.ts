@@ -55,6 +55,10 @@ async function crawlCatalog(href: string, startDate?: string, endDate?: string):
 const catalogKey = (href: string, startDate?: string, endDate?: string) =>
   `artist-catalog-v4:${href.match(/\/(\d+)$/)?.[1]}:${startDate || 'all'}:${endDate || 'all'}`;
 
+export function isCatalogStored(href: string, startDate?: string, endDate?: string): boolean {
+  return cache.get<ArtistCatalog>(catalogKey(href, startDate, endDate)) !== null;
+}
+
 export async function fetchArtistCatalog(href: string, startDate?: string, endDate?: string): Promise<ArtistCatalog> {
   if (!/\/\d+$/.test(href)) throw new Error('Invalid artist URL');
   const key = catalogKey(href, startDate, endDate);

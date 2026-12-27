@@ -4,6 +4,7 @@ import * as Card from '~/components/ui/styled/card';
 import { Button } from '~/components/ui/button';
 import { Text } from '~/components/ui/text';
 import { useLocale } from '~/contexts/LocaleContext';
+import { useOnline } from '~/hooks/useOnline';
 import type { DateRange } from '~/shared/types/event';
 import type { RecentUser } from '~/contexts/ReportContext';
 import { Highlights } from './Highlights';
@@ -113,7 +114,10 @@ export function DashboardReportContent({
   const withPerformers = !performersPending && !performersFailed;
   const profileName = userProfileData?.data?.displayName || userProfileData?.data?.username;
 
-  const progressDetail = loadingProgress?.stage === 'details'
+  const online = useOnline();
+  const progressDetail = !online
+    ? t("You are offline. Loading goes on by itself once you are back.", "オフラインです。接続が戻ると自動で続きを読み込みます。")
+    : loadingProgress?.stage === 'details'
     ? t(`${number(loadingProgress.loaded)} of ${number(loadingProgress.total)} events checked`, `${number(loadingProgress.total)}件中${number(loadingProgress.loaded)}件を確認済み`)
     : t("Finding events in this date range", "この期間のイベントを検索中");
   const searching = eventsData?.data.searching ?? 0;
@@ -190,10 +194,15 @@ export function DashboardReportContent({
         <Box position="relative" aria-busy={isFetching}>
           <VStack gap={{ base: '10', md: '14' }} alignItems="stretch" opacity={outdated ? 0.45 : 1} transition="opacity 0.2s" pointerEvents={outdated ? 'none' : 'auto'}>
             <ReportSection id="overview" title={t("Overview", "概要")} description={t("Totals, habits and highlights for the selected range", "選択した期間の合計、参加傾向、主な記録を表示します。") }>
-              <Grid gridTemplateColumns={{ base: '1fr', lg: '2fr 3fr' }} gap="6" alignItems="stretch">
-                {withPerformers && chartAnalytics
-                  ? <Suspense fallback={<Box minH="640px" />}><RadarChart radarStats={chartAnalytics.radarStats} /></Suspense>
-                  : <Box minH={{ lg: '640px' }}>{performersPending && performersLoading}</Box>}
+              <Grid gridTemplateColumns={{ base: '1fr', lg: performersFailed ? '1fr' : '2fr 3fr' }} gap="6" alignItems="stretch">
+                {withPerformers && chartAnalytics && (
+                  <Suspense fallback={<Box minH="640px" />}><RadarChart radarStats={chartAnalytics.radarStats} /></Suspense>
+                )}
+                {performersPending && (
+                  <Card.Root display={{ base: 'none', lg: 'flex' }} minH="640px" alignItems="center" justifyContent="center">
+                    <Text size="sm" color="fg.muted">{t("This chart appears once the performers are read.", "出演者の読み込みが終わると、ここにグラフが表示されます。")}</Text>
+                  </Card.Root>
+                )}
                 <StatsCards analytics={analytics} pending={withPerformers ? undefined : PERFORMER_STATS} />
               </Grid>
               {chartAnalytics && (

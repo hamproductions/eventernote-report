@@ -79,6 +79,18 @@ describe('readEventernote', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it('survives a moment in which every request fails', async () => {
+    vi.useFakeTimers();
+    let count = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => ++count <= 6 ? new Response('', { status: 502 }) : new Response('event')));
+    const { readEventernote } = await import('../readEventernote');
+    const requests = Promise.allSettled(Array.from({ length: 30 }, (_, index) =>
+      readEventernote(`https://www.eventernote.com/events/${index}`)
+    ));
+    await vi.runAllTimersAsync();
+    expect((await requests).filter(result => result.status === 'rejected')).toHaveLength(0);
+  });
+
   it('stops asking for a while when Eventernote refuses', async () => {
     vi.useFakeTimers();
     const fetch = vi.fn(async () => new Response('', { status: 429 }));

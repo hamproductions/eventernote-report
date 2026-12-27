@@ -43,6 +43,7 @@ export function useAttendedEvents(userId: string | null, range: EventRange, opti
 
   return {
     events: attended,
+    incomplete: (events.data?.data.missing ?? 0) + (events.data?.data.unverified ?? 0),
     loaded: events.isSuccess,
     isFetching: events.isFetching,
     error: events.isError && !events.isFetching ? events.error : null,

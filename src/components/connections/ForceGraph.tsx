@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Maximize } from "lucide-react";
 import { Box, HStack } from "styled-system/jsx";
 import { css } from "styled-system/css";
+import { token } from "styled-system/tokens";
 import { IconButton } from "~/components/ui/icon-button";
 import { useLocale } from "~/contexts/LocaleContext";
 import type { ArtistGraph } from "~/shared/utils/artistGraph";
@@ -304,7 +305,7 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
   };
   const linkColor = (link: ArtistGraph["links"][number]) => {
     if (comparing) return link.mine && link.theirs ? SIDE_COLORS.both : link.mine ? SIDE_COLORS.mine : SIDE_COLORS.theirs;
-    return active && (link.a === active || link.b === active) ? ACCENT : "var(--colors-fg-muted)";
+    return active && (link.a === active || link.b === active) ? ACCENT : token.var('colors.fg.muted');
   };
 
   const ready = points.length === graph.nodes.length;
@@ -331,7 +332,7 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
               <g key={hull.id} pointerEvents="none">
                 <path d={hull.path} fill={groupColor(hull.id)} stroke={groupColor(hull.id)} strokeWidth={HULL_PAD * 2} strokeLinejoin="round" opacity={lit ? 0.26 : 0.13} />
                 {hull.id < 5 && (
-                  <text x={hull.labelX} y={hull.labelY} textAnchor="middle" fontSize={10 / Math.sqrt(view.k)} fill="var(--colors-fg-muted)" opacity={highlightCluster !== null && !lit ? 0.2 : 0.9}>{hull.name}</text>
+                  <text x={hull.labelX} y={hull.labelY} textAnchor="middle" fontSize={10 / Math.sqrt(view.k)} fill={token.var('colors.fg.muted')} opacity={highlightCluster !== null && !lit ? 0.2 : 0.9}>{hull.name}</text>
                 )}
               </g>
             );
@@ -387,9 +388,9 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
                   role="button"
                   aria-label={t(node.id + ", " + node.count + " events, " + node.degree + " connections", node.id + "、参加イベント" + node.count + "件、つながり" + node.degree + "件")}
                   aria-pressed={selected === node.id}
-                  className={css({ cursor: "pointer", outline: "none", "&:focus-visible circle.ring": { stroke: "var(--colors-fg-default)", strokeWidth: "2.5px" } })}
+                  className={css({ cursor: "pointer", outline: "none", "&:focus-visible circle.ring": { stroke: "fg.default", strokeWidth: "2.5px" } })}
                 >
-                  <circle className="ring" r={r + 2.5} fill="transparent" stroke={selected === node.id ? "var(--colors-fg-default)" : "transparent"} strokeWidth={2} />
+                  <circle className="ring" r={r + 2.5} fill="transparent" stroke={selected === node.id ? token.var('colors.fg.default') : "transparent"} strokeWidth={2} />
                   {split ? (
                     <>
                       <path d={`M0 ${-r} A${r} ${r} 0 0 0 0 ${r} Z`} fill={SIDE_COLORS.mine} />
@@ -398,7 +399,7 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
                   ) : (
                     <circle r={r} fill={fillFor(node)} />
                   )}
-                  <circle r={r} fill="none" stroke="var(--colors-bg-default)" strokeWidth={1.5} />
+                  <circle r={r} fill="none" stroke={token.var('colors.bg.default')} strokeWidth={1.5} />
                 </g>
               );
             })}
@@ -414,8 +415,8 @@ export function ForceGraph({ graph, comparing, showLabels, selected, highlightCl
                   y={points[i].y + label.y}
                   textAnchor={label.anchor}
                   fontSize={12 / Math.sqrt(view.k)}
-                  fill="var(--colors-fg-default)"
-                  stroke="var(--colors-bg-subtle)"
+                  fill={token.var('colors.fg.default')}
+                  stroke={token.var('colors.bg.subtle')}
                   strokeWidth={3}
                   paintOrder="stroke"
                   opacity={isLit(node.id) ? (node.active ? 1 : 0.5) : 0.14}

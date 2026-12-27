@@ -2,13 +2,13 @@ const tiedGroups = () => {
   const id = current().id;
   if (id === 'keep') return [];
   const groups = FACTS.ties?.[id] ?? [];
-  const visible = id === 'artist' ? FACTS.artistRanking.slice(0, 4).map(row => row.name) : id === 'lineup' ? FACTS.lineup.map(row => row.name) : [];
+  const visible = id === 'artist' ? FACTS.artistRanking.slice(0, 4).map(row => row.name) : id === 'lineup' ? (FACTS.lineup ?? []).map(row => row.name) : [];
   const dates = { day: FACTS.peak?.date, multi: FACTS.rooms?.date, busiestWeekend: FACTS.busiestWeekend?.sat, busiestWeek: FACTS.busiestWeek?.dates[0], week: FACTS.week?.dates[0], streak: FACTS.streak?.start };
   return groups.filter(group => {
     if (visible.includes(group.name)) return false;
     if (dates[id] && group.date === dates[id]) return false;
-    if (id === 'month' && group.month === FACTS.month.month) return false;
-    if (id === 'venue' && group.name === FACTS.venue.name) return false;
+    if (id === 'month' && group.month === FACTS.month?.month) return false;
+    if (id === 'venue' && group.name === FACTS.venue?.name) return false;
     return true;
   });
 };

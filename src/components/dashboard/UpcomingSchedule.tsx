@@ -176,6 +176,10 @@ export function UpcomingSchedule({ userId, recentUsers }: UpcomingScheduleProps)
         </HStack>
       </HStack>
 
+      {schedules.map((schedule, index) => !schedule.isFetching && !!schedule.data?.data.missing && (
+        <Text key={users[index]} size="sm" role="alert">{t(`${label(users[index])}: Eventernote counts ${schedule.data.data.missing} more this month but does not show us which.`, `${label(users[index])}：Eventernoteの件数には今月あと${schedule.data.data.missing}件ありますが、内容を取得できませんでした。`)}</Text>
+      ))}
+
       {(busy || schedules.some(schedule => schedule.isError)) && <VStack gap="2" alignItems="stretch" aria-live="polite">
         {schedules.map((schedule, index) => (schedule.isFetching || schedule.isError) && <HStack key={users[index]} gap="2" flexWrap="wrap">
           <Text size="sm" color={schedule.isError ? 'fg.error' : 'fg.muted'} overflowWrap="anywhere">

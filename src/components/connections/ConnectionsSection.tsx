@@ -55,7 +55,7 @@ function Slider({ label, value, min, max, step = 1, onChange, hint }: { label: s
         <Text size="xs" fontWeight="medium" fontVariantNumeric="tabular-nums">{value}</Text>
       </HStack>
       <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))}
-        className={css({ w: "full", h: { base: "8", md: "5" }, accentColor: "var(--colors-blue-9)", cursor: "pointer" })} />
+        className={css({ w: "full", h: { base: "8", md: "5" }, accentColor: "blue.9", cursor: "pointer" })} />
     </VStack>
   );
 }

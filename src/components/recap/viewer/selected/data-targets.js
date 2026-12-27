@@ -72,7 +72,7 @@ const dataTargets = (layout, height) => {
       row.sessions.rows.forEach(session => event([id === 'venue' ? 18 : id === 'weekday' ? 94 : 96, session.y, id === 'venue' ? 232 : id === 'weekday' ? 254 : 238, session.height], session.item));
     });
     if (id === 'weekday') for (let i = 0; i < 5; i++) add([i * 72, 192, 72, 142], ja ? `${'月火水木金'[i]}曜日` : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][i], scope.filter(row => new Date(row.date).getUTCDay() === i + 1));
-    if (id === 'venue') venue([0, 48, 254, 152], FACTS.venue.name);
+    if (id === 'venue' && FACTS.venue) venue([0, 48, 254, 152], FACTS.venue.name);
     if (id === 'streak') for (let i = 0; i < Math.min(FACTS.streak.days, 12); i++) date([16 + i * 312 / Math.max(1, Math.min(FACTS.streak.days, 12) - 1), 240, 16, 24], addDays(FACTS.streak.start, i), scope, { graphic: true });
   } else if (id === 'gap') {
     artist([0, 48, 360, 102], FACTS.roam.name);
@@ -205,7 +205,7 @@ const syncDataTargets = (layout, height) => {
     const point = datumBounds(text, svg);
     const marker = text.closest('[data-inspect],a[data-event]');
     if (marker && point.y >= 48 && point.y < (HERO_HEIGHT[current().id] ?? 48)) cloneDatum(text, svg, headTargets, { selection: marker.dataset.inspect ? JSON.parse(decodeURIComponent(marker.dataset.inspect)) : { title: marker.getAttribute('aria-label') }, eventId: marker.dataset.event });
-    if (current().id === 'venue' && point.x >= 270 && point.y >= 48) cloneDatum(text, svg, railTargets, { selection: { title: FACTS.venue.name, ids: FACTS.records.venue } });
+    if (current().id === 'venue' && FACTS.venue && point.x >= 270 && point.y >= 48) cloneDatum(text, svg, railTargets, { selection: { title: FACTS.venue.name, ids: FACTS.records.venue } });
   }
   if (ready && current().id === 'places') for (const path of svg.querySelectorAll('[data-prefecture]')) {
     const name = path.dataset.prefecture;

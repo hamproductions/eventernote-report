@@ -2,17 +2,20 @@ const MAX_ACTIVE = 4;
 const MIN_GAP_MS = 125;
 const MAX_WAITING = 256;
 const MAX_QUEUE_MS = 60_000;
-const REQUEST_MS = 15_000;
+const REQUEST_MS = 12_000;
 const LARGE_LIST_MS = 40_000;
 const RETRY_DELAYS_MS = [1000, 4000];
 const FAILURES_BEFORE_PAUSE = 4;
+const SHORT_PAUSE_MS = 3000;
 const PAUSE_MS = 20_000;
 const waiting: { priority: number; resolve: () => void; reject: (error: Error) => void }[] = [];
 const pending = new Map<string, Promise<string>>();
 let active = 0;
 let nextSlot = 0;
 let failuresInRow = 0;
+let resumeAt = 0;
 let pausedUntil = 0;
+let running = new AbortController();
 
 class NotRetryable extends Error {}
 
@@ -20,8 +23,9 @@ const pauseError = () => new NotRetryable('Eventernote is not answering right no
 
 async function pace() {
   const now = Date.now();
-  const wait = Math.max(0, nextSlot - now);
-  nextSlot = Math.max(now, nextSlot) + MIN_GAP_MS;
+  const start = Math.max(now, nextSlot, resumeAt);
+  const wait = start - now;
+  nextSlot = start + MIN_GAP_MS;
   if (wait) await new Promise(resolve => setTimeout(resolve, wait));
 }
 
@@ -49,11 +53,19 @@ async function readWithRetries(url: string, priority: number): Promise<string> {
   }
 }
 
-function noteFailure(pauseNow = false) {
-  if (++failuresInRow < FAILURES_BEFORE_PAUSE && !pauseNow) return;
+function noteFailure(refused = false) {
+  if (Date.now() < pausedUntil) return;
+  failuresInRow++;
+  if (!refused && failuresInRow < 2 * FAILURES_BEFORE_PAUSE) {
+    if (failuresInRow === FAILURES_BEFORE_PAUSE) resumeAt = Date.now() + SHORT_PAUSE_MS;
+    return;
+  }
   failuresInRow = 0;
   pausedUntil = Date.now() + PAUSE_MS;
   for (const request of waiting.splice(0)) request.reject(pauseError());
+  if (refused) return;
+  running.abort();
+  running = new AbortController();
 }
 
 function waitForTurn(priority: number): Promise<void> {
@@ -89,7 +101,7 @@ async function read(url: string, priority: number): Promise<string> {
     let body: string;
     try {
       response = await fetch(url, {
-        signal: AbortSignal.timeout(/limit=\d{4,}/.test(url) ? LARGE_LIST_MS : REQUEST_MS),
+        signal: AbortSignal.any([running.signal, AbortSignal.timeout(/limit=\d{4,}/.test(url) ? LARGE_LIST_MS : REQUEST_MS)]),
         headers: { 'User-Agent': 'eventernote-report (personal attendance stats; cached, rate-limited)' }
       });
       body = await response.text();

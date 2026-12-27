@@ -37,6 +37,8 @@ const COPY = {
     loadingPrev: '前年との比較を読み込み中…',
     retry: '再試行',
     favoritesUnavailable: 'お気に入りを読み込めませんでした。',
+    eventsUnavailable: 'イベントを読み込めませんでした。読み込めた分は保存されています。もう一度お試しください。',
+    unknownUser: (id: string) => `Eventernoteに「${id}」というユーザーはいません。IDを確認してください。`,
     placesUnavailable: '一部の開催地を読み込めませんでした。',
     prevUnavailable: '前年との比較を読み込めませんでした。',
     prevRetry: '比較を再試行',
@@ -62,6 +64,8 @@ const COPY = {
     loadingPrev: 'Loading last year’s comparison…',
     retry: 'Retry',
     favoritesUnavailable: 'Could not load your favorites.',
+    eventsUnavailable: 'Your events could not be loaded. What was read so far is kept, so please try again.',
+    unknownUser: (id: string) => `Eventernote has no user called "${id}". Check the ID.`,
     placesUnavailable: 'Some event locations could not be loaded.',
     prevUnavailable: 'Last year’s comparison is unavailable.',
     prevRetry: 'Retry comparison',
@@ -432,7 +436,7 @@ export function RecapPage() {
 
       {(error || favorites.isError) && (
         <section style={{ maxWidth: '420px', textAlign: 'center', padding: '32px 16px' }} role="alert">
-          <p style={{ margin: '0 0 12px', color: '#EFEFF4' }}>{error ? String(error) : t.favoritesUnavailable}</p>
+          <p style={{ margin: '0 0 12px', color: '#EFEFF4' }}>{error ? (error.message.includes('HTTP 404') ? t.unknownUser(activeUserId) : t.eventsUnavailable) : t.favoritesUnavailable}</p>
           <button
             type="button"
             onClick={() => error ? retry() : favorites.refetch()}

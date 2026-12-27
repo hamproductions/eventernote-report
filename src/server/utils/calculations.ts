@@ -15,6 +15,12 @@ import type {
   RadarStats
 } from "../../shared/types/stats";
 
+const nextMonth = (month: string) => {
+  const [year, number] = month.split("-").map(Number);
+  return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, "0")}`;
+};
+const isKnownVenue = (place: string) => Boolean(place) && !place.startsWith("!_");
+
 // ============================================================================
 // BASIC STATISTICS
 // ============================================================================
@@ -33,10 +39,9 @@ export function calculateBasicStats(events: EnhancedEvent[]): BasicStats {
     };
   }
 
-  // Calculate unique venues (exclude venues starting with "!_")
   const venueSet = new Set<string>();
   events.forEach((event) => {
-    if (!event.place.startsWith("!_")) {
+    if (isKnownVenue(event.place)) {
       venueSet.add(event.place);
     }
   });
@@ -335,7 +340,7 @@ export function calculateMultiEventDayStats(
 
       // Check if there are multiple unique venues
       const uniqueVenues = new Set<string>();
-      dayEvents.forEach((event) => uniqueVenues.add(event.place));
+      dayEvents.forEach((event) => event.place && uniqueVenues.add(event.place));
 
       const venueCount = uniqueVenues.size;
 
@@ -444,12 +449,12 @@ export function calculateTopLists(events: EnhancedEvent[]): TopLists {
     };
   }
 
-  // Top venues (exclude venues starting with "!_")
   const venueMap = new Map<string, EnhancedEvent[]>();
   events.forEach((event) => {
-    if (!event.place.startsWith("!_")) {
-      const existing = venueMap.get(event.place) || [];
-      venueMap.set(event.place, [...existing, event]);
+    if (isKnownVenue(event.place)) {
+      const existing = venueMap.get(event.place);
+      if (existing) existing.push(event);
+      else venueMap.set(event.place, [event]);
     }
   });
   const topVenues = Array.from(venueMap.entries())
@@ -508,9 +513,10 @@ export function calculateComprehensiveAnalytics(
 
   const venueMap = new Map<string, EnhancedEvent[]>();
   events.forEach((event) => {
-    if (!event.place.startsWith("!_")) {
-      const existing = venueMap.get(event.place) || [];
-      venueMap.set(event.place, [...existing, event]);
+    if (isKnownVenue(event.place)) {
+      const existing = venueMap.get(event.place);
+      if (existing) existing.push(event);
+      else venueMap.set(event.place, [event]);
     }
   });
 
@@ -631,34 +637,6 @@ export function calculateRadarStats(events: EnhancedEvent[]): RadarStats {
   const avgEventsPerDay = events.length / activityStats.uniqueDays;
   const intensity = Math.max(0, ((avgEventsPerDay - 1) / 0.5) * 100);
 
-  console.log("🎯 RADAR STATS DEBUG:");
-  console.log("  Multi-Venue Days:", multiVenueHustle, {
-    multiVenueDaysPercent,
-    daysWithMultipleVenues,
-    uniqueDays: activityStats.uniqueDays
-  });
-  console.log("  Core Artists:", activeArtistsCore, {
-    activeArtistsCount,
-    totalArtists: artistMap.size,
-    mean: mean.toFixed(2),
-    stdDev: stdDev.toFixed(2),
-    zThreshold
-  });
-  console.log("  Attendance Rate:", activityRate, {
-    uniqueDays: activityStats.uniqueDays,
-    totalDaysInRange: activityStats.totalDaysInRange
-  });
-  console.log("  Consistency:", consistency, {
-    gaps: gaps.length,
-    meanGap: gaps.length > 0 ? gaps.reduce((a, b) => a + b) / gaps.length : 0
-  });
-  console.log("  Weekend Activity:", weekendWarrior, {
-    weekendPercentage: activityStats.weekendStats.weekendPercentage,
-    weekendsWithEvents: activityStats.weekendStats.weekendsWithEvents,
-    totalWeekends: activityStats.weekendStats.totalWeekends
-  });
-  console.log("  Events per Day:", intensity, { avgEventsPerDay });
-
   return {
     multiVenueHustle: Math.round(multiVenueHustle * 10) / 10,
     activeArtistsCore: Math.round(activeArtistsCore * 10) / 10,
@@ -744,26 +722,10 @@ export function calculateChartAnalytics(
   const cumulativeData: Record<string, any>[] = [];
   if (monthlyData.size > 0) {
     const months = Array.from(monthlyData.keys()).sort();
-    const startDate = new Date(months[0] + "-01");
-    const endDate = new Date(months[months.length - 1] + "-01");
-
-    let currentDate = new Date(startDate);
-    let lastCounts = { ...artistCounts };
-    displayedArtists.forEach((artist) => (lastCounts[artist] = 0));
-
-    while (currentDate <= endDate) {
-      const monthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`;
-
-      if (monthlyData.has(monthKey)) {
-        lastCounts = monthlyData.get(monthKey)!;
-      }
-
-      cumulativeData.push({
-        date: monthKey,
-        ...lastCounts
-      });
-
-      currentDate.setMonth(currentDate.getMonth() + 1);
+    let lastCounts = Object.fromEntries(displayedArtists.map((artist) => [artist, 0]));
+    for (let month = months[0]; month <= months[months.length - 1]; month = nextMonth(month)) {
+      lastCounts = monthlyData.get(month) ?? lastCounts;
+      cumulativeData.push({ date: month, ...lastCounts });
     }
   }
 

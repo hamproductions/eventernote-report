@@ -2,8 +2,8 @@ import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
 import { cache } from '../services/cache';
 import { calculateArtistStats, calculateVenueStats, filterEventsByDateRange } from '../utils/calculations';
-import type { EnhancedEvent } from '../../shared/types/event';
-import { attendanceCacheKey } from '../crawlers/attendedEvents';
+import type { AttendedList, EnhancedEvent } from '../../shared/types/event';
+import { attendanceCacheKey } from '../crawlers/registeredEvents';
 
 export const statsRoutes = new Elysia({ prefix: '/stats' })
   .get(
@@ -17,7 +17,7 @@ export const statsRoutes = new Elysia({ prefix: '/stats' })
 
         // Fetch events from memory cache
         const cacheKey = attendanceCacheKey(userId, startDate, endDate);
-        const cached = cache.get<EnhancedEvent[]>(cacheKey);
+        const cached = cache.get<AttendedList>(cacheKey)?.events;
 
         if (!cached) {
           return {
@@ -96,7 +96,7 @@ export const statsRoutes = new Elysia({ prefix: '/stats' })
 
         // Fetch events from memory cache
         const cacheKey = attendanceCacheKey(userId, startDate, endDate);
-        const cached = cache.get<EnhancedEvent[]>(cacheKey);
+        const cached = cache.get<AttendedList>(cacheKey)?.events;
 
         if (!cached) {
           return {

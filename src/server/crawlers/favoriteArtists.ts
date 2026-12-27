@@ -9,7 +9,7 @@ export interface FavoriteArtist {
 export async function fetchFavoriteArtists(
   userId: string
 ): Promise<FavoriteArtist[]> {
-  const url = `https://www.eventernote.com/users/${userId}`;
+  const url = `https://www.eventernote.com/users/${encodeURIComponent(userId)}`;
 
   try {
     const html = await readEventernote(url, 2);

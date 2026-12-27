@@ -29,7 +29,7 @@ export function DashboardUserEntry({
     <Box bg="bg.default" colorPalette="blue" minH="100vh" display="flex" alignItems="center" justifyContent="center" p={{ base: '6', md: '8' }}>
       <VStack gap="8" alignItems="stretch" maxW="550px" w="full">
         <VStack gap="3" alignItems="center" textAlign="center">
-          <Heading size="4xl" color="fg.default">イベノまとめ</Heading>
+          <Heading size="4xl" color="fg.default">{t("Eventernote Reports", "イベノまとめ")}</Heading>
           <Text size="md" color="fg.muted" maxW="400px">
             {t("Your Eventernote history, with charts and a printable receipt", "Eventernoteの参加履歴をグラフやレシートで振り返れます。")}
           </Text>

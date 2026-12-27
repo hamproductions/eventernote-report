@@ -1,5 +1,5 @@
-import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useConfig } from 'vike-react/useConfig';
 import { Box, VStack } from 'styled-system/jsx';
 import { token } from 'styled-system/tokens';
 import { domToPng } from 'modern-screenshot';
@@ -7,26 +7,29 @@ import { useReport } from '../../contexts/ReportContext';
 import { useColorMode } from '../../contexts/ColorModeContext';
 import { useLocale } from '~/contexts/LocaleContext';
 import { Button } from '~/components/ui/button';
-import {
-  DashboardHeader,
-  FilterControls
-} from '~/components/dashboard';
-import { DashboardReportContent } from '~/components/dashboard/DashboardReportContent';
+import { DashboardHeader } from '~/components/dashboard/DashboardHeader';
+import { FilterControls } from '~/components/dashboard/FilterControls';
 import { DashboardUserEntry } from '~/components/dashboard/DashboardUserEntry';
-import { UpcomingSchedule } from '~/components/dashboard/UpcomingSchedule';
-import { useDashboardAnalytics, type DashboardEventsResponse, type DashboardFavoriteArtistsResponse, type DashboardUserProfileResponse } from '~/components/dashboard/useDashboardAnalytics';
-import { formatDate } from '~/shared/utils/dateUtils';
+import { useDashboardAnalytics } from '~/components/dashboard/useDashboardAnalytics';
+import { formatDate, todayInJapan } from '~/shared/utils/dateUtils';
 import { formatDashboardDate, formatDashboardNumber } from '~/components/dashboard/formatting';
-import { fetchJson } from '~/shared/utils/fetchJson';
+import { useOpened } from '~/hooks/useOpened';
+import { useReportData } from '~/hooks/useReportData';
 import { parseUserInput } from '~/shared/utils/parseUserInput';
-import { ReceiptPanel } from '~/components/receipt/ReceiptPanel';
-import { PeopleDrawer, type PeopleTab } from '~/components/dashboard/PeopleDrawer';
-import { CompareDrawer } from '~/components/dashboard/CompareDrawer';
-import { ShareImageDrawer } from '~/components/share/ShareImageDrawer';
+import type { PeopleTab } from '~/components/dashboard/PeopleDrawer';
 import type { PosterData } from '~/components/share/SharePoster';
+
+const ReceiptPanel = lazy(() => import('~/components/receipt/ReceiptPanel').then(module => ({ default: module.ReceiptPanel })));
+const CompareDrawer = lazy(() => import('~/components/dashboard/CompareDrawer').then(module => ({ default: module.CompareDrawer })));
+const ShareImageDrawer = lazy(() => import('~/components/share/ShareImageDrawer').then(module => ({ default: module.ShareImageDrawer })));
+const PeopleDrawer = lazy(() => import('~/components/dashboard/PeopleDrawer').then(module => ({ default: module.PeopleDrawer })));
+const UpcomingSchedule = lazy(() => import('~/components/dashboard/UpcomingSchedule').then(module => ({ default: module.UpcomingSchedule })));
+const DashboardReportContent = lazy(() => import('~/components/dashboard/DashboardReportContent').then(module => ({ default: module.DashboardReportContent })));
 
 export default function Page() {
   const { t, locale, localeTag } = useLocale();
+  const config = useConfig();
+  config({ title: t("Eventernote Reports", "イベノまとめ") });
   const [view, setView] = useState<'report' | 'upcoming' | null>(null);
   useEffect(() => {
     const syncView = () => setView(new URLSearchParams(window.location.search).get('view') === 'upcoming' ? 'upcoming' : 'report');
@@ -52,9 +55,11 @@ export default function Page() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const queryClient = useQueryClient();
   const [peopleTab, setPeopleTab] = useState<PeopleTab | null>(null);
+  const shareOpened = useOpened(shareOpen);
+  const compareOpened = useOpened(compareOpen);
+  const receiptOpened = useOpened(receiptOpen);
+  const peopleOpened = useOpened(peopleTab !== null);
   const eventsListRef = useRef<HTMLDivElement>(null);
   const dateChangeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -81,59 +86,11 @@ export default function Page() {
   }), [dateRange]);
 
   const {
-    data: eventsData,
-    isLoading,
-    isError,
-    error,
-    refetch: refetchEvents,
-    isFetching
-  } = useQuery<DashboardEventsResponse>({
-    queryKey: ['events', userId, dateRangeKey],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (dateRange.startDate) params.set('startDate', formatDate(dateRange.startDate));
-      if (dateRange.endDate) params.set('endDate', formatDate(dateRange.endDate));
-      return fetchJson<DashboardEventsResponse>(`/api/events/user/${encodeURIComponent(userId!)}?${params}`, t('Could not load events', 'イベントを読み込めませんでした'));
-    },
-    enabled: !!userId && view === 'report',
-    retry: false,
-    staleTime: 1000 * 60 * 30,
-    gcTime: 1000 * 60 * 60,
-    placeholderData: (previousData, previousQuery) => (previousQuery?.queryKey[1] === userId ? previousData : undefined)
-  });
-
-  const { data: favoriteArtistsData, isError: favoritesFailed } = useQuery<DashboardFavoriteArtistsResponse>({
-    queryKey: ['favoriteArtists', userId],
-    queryFn: async () => fetchJson<DashboardFavoriteArtistsResponse>(`/api/favorite-artists/user/${encodeURIComponent(userId!)}`, t('Could not load favorite artists', 'お気に入りアーティストを読み込めませんでした')),
-    enabled: !!userId && view === 'report'
-  });
-
-  const { data: loadingProgress } = useQuery<{ stage: string; loaded: number; total: number }>({
-    queryKey: ['attendance-progress', userId, dateRangeKey],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (dateRangeKey.start) params.set('startDate', dateRangeKey.start);
-      if (dateRangeKey.end) params.set('endDate', dateRangeKey.end);
-      const response = await fetch(`/api/events/user/${encodeURIComponent(userId!)}/progress?${params}`);
-      if (!response.ok) throw new Error(t('Failed to fetch loading progress', '読み込み状況を取得できませんでした'));
-      return response.json();
-    },
-    enabled: !!userId && view === 'report' && isFetching,
-    refetchInterval: isFetching ? 1500 : false,
-    retry: false
-  });
-
-  const { data: userProfileData, isLoading: isProfileLoading, error: profileError, refetch: refetchProfile, isFetching: isProfileFetching } = useQuery<DashboardUserProfileResponse>({
-    queryKey: ['userProfile', userId, dateRangeKey],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (dateRangeKey.start) params.set('startDate', dateRangeKey.start);
-      if (dateRangeKey.end) params.set('endDate', dateRangeKey.end);
-      return fetchJson<DashboardUserProfileResponse>(`/api/user-profile/${encodeURIComponent(userId!)}?${params}`, t('Could not load favorite attendance', 'お気に入りアーティストの参加状況を読み込めませんでした'));
-    },
-    enabled: !!userId && view === 'report',
-    staleTime: 1000 * 60 * 30
-  });
+    eventsData, outdated, performersPending, performersFailed, isFetching, isError, error, retryEvents,
+    favoriteArtistsData, favoritesFailed, loadingProgress,
+    userProfileData, isProfileLoading, isProfileFetching, profileError, retryProfile,
+    refresh, refreshing
+  } = useReportData(userId, dateRangeKey, view === 'report');
 
   const profileName = userProfileData?.data?.displayName || userProfileData?.data?.username;
   useEffect(() => {
@@ -153,7 +110,7 @@ export default function Page() {
     favoriteArtistsData,
     userProfileData,
     dateRange,
-    filterByFavorites,
+    filterByFavorites: filterByFavorites && !performersPending,
     artistsViewLimit
   });
 
@@ -211,7 +168,7 @@ export default function Page() {
   const [activePreset, setActivePreset] = useState<string | null>('thisYear');
 
   const setPresetRange = useCallback((preset: string) => {
-    const now = new Date();
+    const now = todayInJapan();
     const currentYear = now.getFullYear();
 
     let newRange;
@@ -247,9 +204,9 @@ export default function Page() {
   }, [debouncedSetDateRange]);
 
   const posterData = useMemo<PosterData | null>(() => {
-    if (!analytics || !chartAnalytics || !userId) return null;
+    if (!analytics || !chartAnalytics || !userId || performersPending) return null;
     const eventDates = chartFilteredEvents.map(event => event.date.slice(0, 10)).sort();
-    const today = formatDate(new Date());
+    const today = formatDate(todayInJapan());
     const best = [...favoriteAttendanceData].sort((a, b) => b.pct - a.pct)[0];
     const rangeStart = dateRange.startDate ? formatDate(dateRange.startDate) : eventDates[0] ?? today;
     const rangeEnd = dateRange.endDate ? [formatDate(dateRange.endDate), today].sort()[0] : today;
@@ -299,7 +256,7 @@ export default function Page() {
       favoriteBest: best && best.total >= 3 ? { name: best.name, pct: best.pct } : null,
       url: shareUrl.toString()
     };
-  }, [analytics, chartAnalytics, chartFilteredEvents, favoriteAttendanceData, profileName, recentUsers, userId, dateRange, filterByFavorites, locale, localeTag, t]);
+  }, [analytics, chartAnalytics, performersPending, chartFilteredEvents, favoriteAttendanceData, profileName, recentUsers, userId, dateRange, filterByFavorites, locale, localeTag, t]);
 
   const resetView = () => {
     setUserId(null);
@@ -307,21 +264,6 @@ export default function Page() {
     setFilterByFavorites(false);
     setArtistsViewLimit(10);
     setVenuesViewLimit(10);
-  };
-
-  const refreshFromEventernote = async () => {
-    const params = new URLSearchParams({ refresh: '1' });
-    if (dateRangeKey.start) params.set('startDate', dateRangeKey.start);
-    if (dateRangeKey.end) params.set('endDate', dateRangeKey.end);
-    setRefreshing(true);
-    try {
-      const fresh = await fetchJson<DashboardEventsResponse>(`/api/events/user/${encodeURIComponent(userId!)}?${params}`, t('Could not reload events', 'イベントを再読み込みできませんでした'));
-      queryClient.setQueryData(['events', userId, dateRangeKey], fresh);
-    } catch {
-      await queryClient.invalidateQueries({ queryKey: ['events', userId, dateRangeKey] });
-    } finally {
-      setRefreshing(false);
-    }
   };
 
   const openUser = (id: string) => {
@@ -362,7 +304,7 @@ export default function Page() {
         showSections={view === 'report' && !!analytics}
         onOpenReceipt={() => setReceiptOpen(true)}
         onOpenCompare={() => setCompareOpen(true)}
-        onRefresh={refreshFromEventernote}
+        onRefresh={refresh}
         refreshing={refreshing}
         recentUsers={recentUsers}
         onSelectUser={openUser}
@@ -387,6 +329,7 @@ export default function Page() {
       />
 
       <VStack as="main" gap={{ base: '10', md: '14' }} alignItems="stretch" maxW="1400px" mx="auto" pt="6">
+        <Suspense>
         {view === 'upcoming' ? <UpcomingSchedule key={userId} userId={userId} recentUsers={recentUsers} /> : (
           <DashboardReportContent
             userId={userId}
@@ -398,7 +341,9 @@ export default function Page() {
             onSetPresetRange={setPresetRange}
             onResetView={resetView}
             isFetching={isFetching}
-            isLoading={isLoading}
+            outdated={outdated}
+            performersPending={performersPending}
+            performersFailed={performersFailed}
             isError={isError}
             error={error}
             isProfileLoading={isProfileLoading}
@@ -406,8 +351,8 @@ export default function Page() {
             profileError={profileError}
             eventsData={eventsData}
             loadingProgress={loadingProgress}
-            onRetryEvents={() => { refetchEvents(); }}
-            onRetryProfile={() => { refetchProfile(); }}
+            onRetryEvents={retryEvents}
+            onRetryProfile={retryProfile}
             analytics={analytics}
             chartAnalytics={chartAnalytics}
             filteredEvents={filteredEvents}
@@ -426,11 +371,13 @@ export default function Page() {
             eventsListRef={eventsListRef}
           />
         )}
+        </Suspense>
       </VStack>
 
-      <ShareImageDrawer open={shareOpen} onOpenChange={setShareOpen} data={posterData} />
+      <Suspense>
+      {shareOpened && <ShareImageDrawer open={shareOpen} onOpenChange={setShareOpen} data={posterData} />}
 
-      <CompareDrawer
+      {compareOpened && <CompareDrawer
         open={compareOpen}
         onOpenChange={setCompareOpen}
         userId={userId}
@@ -440,9 +387,9 @@ export default function Page() {
         rangeLabel={rangeLabel}
         recentUsers={recentUsers}
         onOpenUser={(id) => { setCompareOpen(false); openUser(id); }}
-      />
+      />}
 
-      <PeopleDrawer
+      {peopleOpened && <PeopleDrawer
         open={peopleTab !== null}
         tab={peopleTab || 'following'}
         userId={userId}
@@ -450,16 +397,17 @@ export default function Page() {
         onTabChange={setPeopleTab}
         onOpenChange={(open) => !open && setPeopleTab(null)}
         onSelect={openUser}
-      />
+      />}
 
-      <ReceiptPanel
+      {receiptOpened && <ReceiptPanel
         open={receiptOpen}
         onOpenChange={setReceiptOpen}
         userId={userId}
         cardholder={userProfileData?.data?.displayName || userProfileData?.data?.username || userId}
         dashboardRange={dateRange}
         favoriteArtists={favoriteArtistsData?.data?.map(a => a.name) || []}
-      />
+      />}
+      </Suspense>
     </Box>
   );
 }

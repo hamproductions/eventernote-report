@@ -21,7 +21,9 @@ import { Text } from '~/components/ui/text';
 import { LoadingStatus } from '~/components/dashboard/LoadingStatus';
 import { PillGroup } from '~/components/dashboard/PillGroup';
 import { useLocale } from '~/contexts/LocaleContext';
+import { attendanceUrl } from '~/shared/utils/attendanceUrl';
 import { formatDate } from '~/shared/utils/dateUtils';
+import { fetchJson } from '~/shared/utils/fetchJson';
 import { drawReceipt, loadReceiptFont, rankRows, type ReceiptData } from './drawReceipt';
 import type { EnhancedEvent } from '~/shared/types/event';
 
@@ -125,16 +127,7 @@ export function ReceiptPanel({ open, onOpenChange, userId, cardholder, dashboard
 
   const { data, isFetching, error } = useQuery<{ data: { events: EnhancedEvent[] } }>({
     queryKey: ['events', userId, { start: period.start, end: period.end }],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (period.start) params.set('startDate', period.start);
-      if (period.end) params.set('endDate', period.end);
-      const res = await fetch(`/api/events/user/${userId}?${params}`);
-      if (!res.ok) throw new Error('Failed to fetch events');
-      const result = await res.json();
-      if (!result.success) throw new Error(result.error?.message || 'Failed to fetch events');
-      return result;
-    },
+    queryFn: () => fetchJson(attendanceUrl(userId, period, { wait: '1' }), t('Could not load events', 'イベントを読み込めませんでした')),
     enabled: open && !futurePeriod,
     retry: false,
     staleTime: 1000 * 60 * 30

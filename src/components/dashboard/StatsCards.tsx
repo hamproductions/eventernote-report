@@ -6,8 +6,9 @@ interface Analytics {
 
 interface StatsCardsProps {
   analytics: Analytics;
+  pending?: ReadonlySet<string>;
 }
 
-export function StatsCards({ analytics }: StatsCardsProps) {
-  return <StatDisplay analytics={analytics} />;
+export function StatsCards({ analytics, pending }: StatsCardsProps) {
+  return <StatDisplay analytics={analytics} pending={pending} />;
 }

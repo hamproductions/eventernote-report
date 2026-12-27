@@ -47,4 +47,48 @@ describe('readEventernote', () => {
     expect(await third).toBe('event');
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  it('finishes a long queue on a slow day instead of dropping requests', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      return new Response('event');
+    }));
+    const { readEventernote } = await import('../readEventernote');
+    const requests = Promise.allSettled(Array.from({ length: 120 }, (_, index) =>
+      readEventernote(`https://www.eventernote.com/events/${index}`)
+    ));
+    await vi.runAllTimersAsync();
+    expect((await requests).filter(result => result.status === 'rejected')).toHaveLength(0);
+  });
+
+  it('tries again after a server error but not after a missing page', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 502 }))
+      .mockResolvedValueOnce(new Response('event'))
+      .mockResolvedValueOnce(new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    const { readEventernote } = await import('../readEventernote');
+    const recovered = readEventernote('https://www.eventernote.com/events/1');
+    await vi.runAllTimersAsync();
+    expect(await recovered).toBe('event');
+    const missing = expect(readEventernote('https://www.eventernote.com/users/nobody')).rejects.toThrow('HTTP 404');
+    await vi.runAllTimersAsync();
+    await missing;
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops asking for a while when Eventernote refuses', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => new Response('', { status: 429 }));
+    vi.stubGlobal('fetch', fetch);
+    const { readEventernote } = await import('../readEventernote');
+    const settled = Promise.allSettled(Array.from({ length: 20 }, (_, index) =>
+      readEventernote(`https://www.eventernote.com/events/${index}`)
+    ));
+    await vi.advanceTimersByTimeAsync(10000);
+    await settled;
+    expect(fetch.mock.calls.length).toBeLessThanOrEqual(4);
+  });
 });

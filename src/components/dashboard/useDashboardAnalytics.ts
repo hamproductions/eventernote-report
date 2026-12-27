@@ -2,13 +2,16 @@ import { useMemo } from 'react';
 import { calculateComprehensiveAnalytics, calculateChartAnalytics } from '../../server/utils/calculations';
 import type { EnhancedEvent, DateRange } from '~/shared/types/event';
 import type { RecentUser } from '~/contexts/ReportContext';
-import { formatDate } from '~/shared/utils/dateUtils';
+import { formatDate, getTodayJstIso } from '~/shared/utils/dateUtils';
 
 export interface DashboardEventsResponse {
   success: boolean;
   data: {
     events: EnhancedEvent[];
     totalCount: number;
+    missing: number;
+    unverified: number;
+    searching: number;
     cached: boolean;
   };
 }
@@ -40,6 +43,7 @@ export interface DashboardUserProfileResponse {
     following: number;
     followers: number;
     totalEvents: number;
+    failedArtists: string[];
     artistAttendance: DashboardArtistAttendance[];
   };
 }
@@ -64,7 +68,7 @@ export function useDashboardAnalytics({
   const filteredEvents = useMemo(() => {
     if (!eventsData?.data?.events) return [];
 
-    const now = new Date();
+    const today = getTodayJstIso();
 
     return eventsData.data.events
       .map(event => ({
@@ -74,7 +78,7 @@ export function useDashboardAnalytics({
       .filter(event => {
         const eventDate = event.date.slice(0, 10);
 
-        if (eventDate > formatDate(now)) return false;
+        if (eventDate > today) return false;
         if (dateRange.startDate && eventDate < formatDate(dateRange.startDate)) return false;
         if (dateRange.endDate && eventDate > formatDate(dateRange.endDate)) return false;
 
@@ -189,7 +193,7 @@ export function useDashboardAnalytics({
     if (!userProfileData?.data?.artistAttendance) return undefined;
     const totals = new Map<string, number>();
     const startStr = dateRange.startDate ? formatDate(dateRange.startDate) : undefined;
-    const today = formatDate(new Date());
+    const today = getTodayJstIso();
     const endStr = dateRange.endDate ? [formatDate(dateRange.endDate), today].sort()[0] : today;
     for (const artist of userProfileData.data.artistAttendance) {
       if (!artist.eventDates?.length) continue;

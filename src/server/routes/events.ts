@@ -1,9 +1,12 @@
 import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
-import { fetchAttendedEvents, searchEvents } from '../crawlers';
+import { searchEvents } from '../crawlers';
 import type { SearchedEvent } from '../crawlers';
+import type { AttendedList } from '../../shared/types/event';
 import { cache } from '../services/cache';
-import { attendanceCacheKey, fetchRegisteredEvents, getAttendanceProgress } from '../crawlers/attendedEvents';
+import { answerInTime, WAIT_SECONDS } from '../services/answerInTime';
+import { fetchAttendedList, getAttendanceProgress } from '../crawlers/attendedEvents';
+import { attendanceCacheKey, fetchFirstList, fetchRegisteredList, forgetRegisteredEvents } from '../crawlers/registeredEvents';
 import { fetchSchedule, scheduleMonthRange } from '../services/schedules';
 
 export const eventRoutes = new Elysia({ prefix: '/events' })
@@ -32,79 +35,37 @@ export const eventRoutes = new Elysia({ prefix: '/events' })
   })
   .get(
     '/user/:userId',
-    async ({ params, query }) => {
+    async ({ params, query, set }) => {
       const { userId } = params;
       const { startDate, endDate, refresh, includeArtists } = query;
       const skipArtists = includeArtists === '0' || includeArtists === 'false';
 
       try {
-        console.log(`📡 Fetching events for user: ${userId}`);
-
-        // Check memory cache first
         const cacheKey = attendanceCacheKey(userId, startDate, endDate);
         if (refresh === '1') {
           cache.delete(cacheKey);
-          cache.delete(`registered-${cacheKey}`);
+          forgetRegisteredEvents(userId, startDate, endDate);
         }
-        const cached = cache.get<any[]>(cacheKey);
-
-        if (cached) {
-          console.log(`📦 Returning ${cached.length} cached events`);
-          return {
-            success: true,
-            data: {
-              events: cached,
-              totalCount: cached.length,
-              cached: true
-            }
-          };
+        const cached = cache.get<AttendedList>(cacheKey);
+        const readList = query.wait ? fetchFirstList : fetchRegisteredList;
+        const work: Promise<AttendedList & { searching?: number }> = cached
+          ? Promise.resolve(cached)
+          : skipArtists
+            ? readList(userId, startDate, endDate).then(list => ({ ...list, unverified: 0 }))
+            : fetchAttendedList(userId, startDate, endDate);
+        const answer = query.wait ? await answerInTime(work, WAIT_SECONDS) : { done: true as const, value: await work };
+        if (!answer.done) {
+          set.status = 202;
+          return { success: true, pending: true, progress: getAttendanceProgress(userId, startDate, endDate) };
         }
-
-        if (skipArtists) {
-          const registeredKey = `registered-${cacheKey}`;
-          const wasCached = Boolean(cache.get<any[]>(registeredKey));
-          const registrations = await fetchRegisteredEvents(userId, startDate, endDate);
-          const events = registrations.filter(event =>
-            (!startDate || event.date.slice(0, 10) >= startDate) &&
-            (!endDate || event.date.slice(0, 10) <= endDate)
-          );
-          console.log(`⚡ Returning ${events.length} registered events (skipArtists, cached=${wasCached})`);
-          return {
-            success: true,
-            data: {
-              events,
-              totalCount: events.length,
-              cached: wasCached
-            }
-          };
-        }
-
-        // Crawl Eventernote (now includes artists directly!)
-        console.log('🕷️  Crawling Eventernote...');
-        const events = await fetchAttendedEvents(userId, {
-          limit: 10000,
-          startDate,
-          endDate
-        });
-
-        // Store in memory cache (1 hour TTL)
-        const result = {
-          events,
-          totalCount: events.length
-        };
-
-        console.log(`✅ Successfully fetched ${events.length} events with artists`);
-
+        const { events, missing, unverified, searching = 0 } = answer.value;
         return {
           success: true,
-          data: {
-            ...result,
-            cached: false
-          }
+          data: { events, totalCount: events.length, missing, unverified, searching, cached: Boolean(cached) }
         };
       } catch (error) {
         reportServerError(error, 'events');
-        console.error('❌ Error fetching events:', error);
+        console.error('❌ Error fetching events:', error instanceof Error ? error.message : error);
         return {
           success: false,
           error: {
@@ -122,7 +83,8 @@ export const eventRoutes = new Elysia({ prefix: '/events' })
         startDate: t.Optional(t.String()),
         endDate: t.Optional(t.String()),
         refresh: t.Optional(t.String()),
-        includeArtists: t.Optional(t.String())
+        includeArtists: t.Optional(t.String()),
+        wait: t.Optional(t.String())
       })
     }
   )

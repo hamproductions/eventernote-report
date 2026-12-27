@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { fetchJson } from '~/shared/utils/fetchJson';
 import type { RecapViewerEvent } from './normalizeRecapLog';
 
 export interface RecapAttendanceRow {
@@ -26,10 +27,8 @@ function eventIdFromHref(href: string): string {
 
 async function fetchCatalog(href: string, start: string, end: string): Promise<{ events: { href: string; date: string }[] }> {
   const params = new URLSearchParams({ href, startDate: start, endDate: end });
-  const res = await fetch(`/api/artists/catalog?${params}`);
-  const json = await res.json();
-  if (!res.ok || !json.success) throw new Error(json.error || 'Artist lookup failed');
-  return json.data;
+  const { data } = await fetchJson<{ data: { events: { href: string; date: string }[] } }>(`/api/artists/catalog?${params}`, 'Artist lookup failed');
+  return data;
 }
 
 export function useRecapArtistAttendance(
@@ -88,12 +87,7 @@ export function useRecapArtistAttendance(
           if (!href) {
             const matches = await queryClient.fetchQuery<{ name: string; href: string }[]>({
               queryKey: ['artist-search', artist.name],
-              queryFn: async () => {
-                const res = await fetch(`/api/artists/search?${new URLSearchParams({ q: artist.name })}`);
-                const json = await res.json();
-                if (!res.ok || !json.success) throw new Error('Artist search failed');
-                return json.data;
-              },
+              queryFn: async () => (await fetchJson<{ data: { name: string; href: string }[] }>(`/api/artists/search?${new URLSearchParams({ q: artist.name })}`, 'Artist search failed')).data,
               staleTime: 30 * 60 * 1000
             });
             const exact = matches.filter((match) => match.name === artist.name);

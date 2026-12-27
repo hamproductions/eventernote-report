@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { lazy, Suspense } from 'react';
 import { Box, VStack, HStack, Grid } from 'styled-system/jsx';
 import * as Card from '~/components/ui/styled/card';
 import { Button } from '~/components/ui/button';
@@ -6,22 +6,26 @@ import { Text } from '~/components/ui/text';
 import { useLocale } from '~/contexts/LocaleContext';
 import type { DateRange } from '~/shared/types/event';
 import type { RecentUser } from '~/contexts/ReportContext';
-import { ArtistAttendanceGrowth } from './ArtistAttendanceGrowth';
-import { DistributionCharts } from './DistributionCharts';
-import { EventHeatmap } from './EventHeatmap';
 import { Highlights } from './Highlights';
 import { LoadingStatus } from './LoadingStatus';
 import { ManualArtistAttendance } from './ManualArtistAttendance';
 import { MonthlyBreakdown } from './MonthlyBreakdown';
-import { RadarChart } from './RadarChart';
 import { RecentEventsList } from './RecentEventsList';
 import { ReportSection } from './ReportSection';
 import { StatsCards } from './StatsCards';
 import { TopArtistsVenues } from './TopArtistsVenues';
 import { useDashboardAnalytics, type DashboardEventsResponse, type DashboardUserProfileResponse } from './useDashboardAnalytics';
 import { FavoriteArtistsAttendance } from './FavoriteArtistsAttendance';
-import { ConnectionsSection } from '~/components/connections/ConnectionsSection';
+import { DataNotes } from './DataNotes';
+import { WhenNear } from './WhenNear';
 import { formatDashboardNumber } from './formatting';
+
+const ArtistAttendanceGrowth = lazy(() => import('./ArtistAttendanceGrowth').then(module => ({ default: module.ArtistAttendanceGrowth })));
+const DistributionCharts = lazy(() => import('./DistributionCharts').then(module => ({ default: module.DistributionCharts })));
+const EventHeatmap = lazy(() => import('./EventHeatmap').then(module => ({ default: module.EventHeatmap })));
+const RadarChart = lazy(() => import('./RadarChart').then(module => ({ default: module.RadarChart })));
+const ConnectionsSection = lazy(() => import('~/components/connections/ConnectionsSection').then(module => ({ default: module.ConnectionsSection })));
+const PERFORMER_STATS = new Set(['uniqueArtists', 'eventsWithoutFavorites']);
 
 type DashboardAnalytics = ReturnType<typeof useDashboardAnalytics>;
 
@@ -35,7 +39,9 @@ interface DashboardReportContentProps {
   onSetPresetRange: (preset: string) => void;
   onResetView: () => void;
   isFetching: boolean;
-  isLoading: boolean;
+  outdated: boolean;
+  performersPending: boolean;
+  performersFailed: boolean;
   isError: boolean;
   error?: Error | null;
   isProfileLoading: boolean;
@@ -73,7 +79,9 @@ export function DashboardReportContent({
   onSetPresetRange,
   onResetView,
   isFetching,
-  isLoading,
+  outdated,
+  performersPending,
+  performersFailed,
   isError,
   error,
   isProfileLoading,
@@ -101,20 +109,36 @@ export function DashboardReportContent({
   eventsListRef
 }: DashboardReportContentProps) {
   const { t, localeTag } = useLocale();
-  const statsRef = useRef<HTMLDivElement>(null);
   const number = (value: number) => formatDashboardNumber(value, localeTag);
+  const withPerformers = !performersPending && !performersFailed;
   const profileName = userProfileData?.data?.displayName || userProfileData?.data?.username;
+
+  const progressDetail = loadingProgress?.stage === 'details'
+    ? t(`${number(loadingProgress.loaded)} of ${number(loadingProgress.total)} events checked`, `${number(loadingProgress.total)}件中${number(loadingProgress.loaded)}件を確認済み`)
+    : t("Finding events in this date range", "この期間のイベントを検索中");
+  const searching = eventsData?.data.searching ?? 0;
+  const loadingLabel = !performersPending
+    ? t("Loading your report", "レポートを読み込み中")
+    : searching
+      ? t(`${number(searching)} more ${searching === 1 ? 'event is' : 'events are'} missing from Eventernote's list. Looking for ${searching === 1 ? 'it' : 'them'}`, `Eventernoteの一覧から抜けているイベントがあと${number(searching)}件あります。探しています`)
+      : t("Your totals are ready. Reading who performed", "合計はそろいました。出演者を読み込み中");
+  const performersLoading = (
+    <LoadingStatus label={t("Reading who performed", "出演者を読み込み中")} detail={progressDetail} loaded={loadingProgress?.loaded} total={loadingProgress?.total} />
+  );
 
   return (
     <>
       {(isFetching || isProfileLoading || profileError || isError) && (
         <VStack gap="3" alignItems="stretch">
           {isFetching && (
-            <LoadingStatus label={t("Loading your report", "レポートを読み込み中")} detail={loadingProgress?.stage === 'details'
-              ? t(`${number(loadingProgress.loaded)} of ${number(loadingProgress.total)} events checked`, `${number(loadingProgress.total)}件中${number(loadingProgress.loaded)}件を確認済み`)
-              : t("Finding events in this date range", "この期間のイベントを検索中")} loaded={loadingProgress?.loaded} total={loadingProgress?.total} />
+            <LoadingStatus
+              label={loadingLabel}
+              detail={progressDetail}
+              loaded={loadingProgress?.loaded}
+              total={loadingProgress?.total}
+            />
           )}
-          {isProfileLoading && (
+          {isProfileLoading && !isFetching && (
             <LoadingStatus label={t("Loading favorite attendance", "お気に入りアーティストの参加状況を読み込み中")} detail={t("Checking artist events for this date range", "この期間のイベントを確認しています")} />
           )}
           {isError && !isFetching && (
@@ -134,7 +158,11 @@ export function DashboardReportContent({
         </VStack>
       )}
 
-      {!isFetching && !isError && eventsData && !chartFilteredEvents.length && (
+      {!isFetching && eventsData && (
+        <DataNotes missing={eventsData.data.missing ?? 0} unverified={performersFailed ? 0 : eventsData.data.unverified ?? 0} performersFailed={performersFailed} onRetry={onRetryEvents} />
+      )}
+
+      {(!isFetching || performersPending) && !isError && eventsData && !chartFilteredEvents.length && (
         <Card.Root>
           <Card.Body>
             <VStack gap="4" alignItems="center" py="8">
@@ -159,12 +187,14 @@ export function DashboardReportContent({
       )}
 
       {analytics && (
-        <Box ref={statsRef} position="relative" aria-busy={isFetching}>
-          <VStack gap={{ base: '10', md: '14' }} alignItems="stretch" opacity={isFetching && !isLoading ? 0.45 : 1} transition="opacity 0.2s" pointerEvents={isFetching && !isLoading ? 'none' : 'auto'}>
+        <Box position="relative" aria-busy={isFetching}>
+          <VStack gap={{ base: '10', md: '14' }} alignItems="stretch" opacity={outdated ? 0.45 : 1} transition="opacity 0.2s" pointerEvents={outdated ? 'none' : 'auto'}>
             <ReportSection id="overview" title={t("Overview", "概要")} description={t("Totals, habits and highlights for the selected range", "選択した期間の合計、参加傾向、主な記録を表示します。") }>
               <Grid gridTemplateColumns={{ base: '1fr', lg: '2fr 3fr' }} gap="6" alignItems="stretch">
-                {chartAnalytics && <RadarChart radarStats={chartAnalytics.radarStats} />}
-                <StatsCards analytics={analytics} />
+                {withPerformers && chartAnalytics
+                  ? <Suspense fallback={<Box minH="640px" />}><RadarChart radarStats={chartAnalytics.radarStats} /></Suspense>
+                  : <Box minH={{ lg: '640px' }}>{performersPending && performersLoading}</Box>}
+                <StatsCards analytics={analytics} pending={withPerformers ? undefined : PERFORMER_STATS} />
               </Grid>
               {chartAnalytics && (
                 <Highlights
@@ -180,9 +210,9 @@ export function DashboardReportContent({
                   maxEventsPerDay={analytics.multiEventDayStats.maxEventsInDay}
                   maxEventsPerDayDate={analytics.multiEventDayStats.maxEventsInDayDate || undefined}
                   weekendPercentage={analytics.weekendStats.weekendEventPercentage}
-                  topArtist={analytics.mostAttendedArtist ? { name: analytics.mostAttendedArtist[0], count: analytics.mostAttendedArtist[1] } : undefined}
+                  topArtist={withPerformers && analytics.mostAttendedArtist ? { name: analytics.mostAttendedArtist[0], count: analytics.mostAttendedArtist[1] } : undefined}
                   topVenue={analytics.mostVisitedVenue ? { name: analytics.mostVisitedVenue[0], count: analytics.mostVisitedVenue[1].length } : undefined}
-                  favoriteAttendance={favoriteAttendanceData.length > 0 ? (() => {
+                  favoriteAttendance={withPerformers && favoriteAttendanceData.length > 0 ? (() => {
                     const best = [...favoriteAttendanceData].sort((a, b) => b.pct - a.pct)[0];
                     return best ? { name: best.name, pct: best.pct } : undefined;
                   })() : undefined}
@@ -194,56 +224,66 @@ export function DashboardReportContent({
             {chartAnalytics && (
               <ReportSection id="activity" title={t("Activity", "参加状況")} description={t("When you went: by day, by month, and how artist counts grew", "参加日・月ごとのイベント数と、アーティスト別の参加回数の推移を表示します。")}>
                 <Grid gridTemplateColumns={{ base: '1fr', lg: '3fr 2fr' }} gap="6" alignItems="start">
-                  <EventHeatmap dateEventMap={chartAnalytics.dateEventMap} />
+                  <Suspense fallback={<Box minH="260px" />}><EventHeatmap dateEventMap={chartAnalytics.dateEventMap} /></Suspense>
                   <MonthlyBreakdown monthlyBreakdown={chartAnalytics.monthlyBreakdown} />
                 </Grid>
-                <ArtistAttendanceGrowth
-                  cumulativeArtistData={chartAnalytics.cumulativeArtistData}
-                  displayedArtists={chartAnalytics.displayedArtists}
-                />
+                {withPerformers && (
+                  <WhenNear minH="420px">
+                    <ArtistAttendanceGrowth
+                      cumulativeArtistData={chartAnalytics.cumulativeArtistData}
+                      displayedArtists={chartAnalytics.displayedArtists}
+                    />
+                  </WhenNear>
+                )}
               </ReportSection>
             )}
 
             <ReportSection id="artists" title={t("Artists & venues", "アーティスト・会場")} description={t("Who you saw most, where, and how many of a favorite's events you caught", "参加回数の多いアーティストや会場、お気に入りアーティストが出演するイベントへの参加状況を表示します。") }>
-              {favoriteAttendanceData.length > 0 && <FavoriteArtistsAttendance artists={favoriteAttendanceData} />}
-              <ManualArtistAttendance key={userId} userId={userId} dateRange={dateRange} />
-              {chartAnalytics && (
-                <DistributionCharts topVenues={chartAnalytics.topVenues} topArtists={chartAnalytics.topArtists} totalEvents={chartAnalytics.totalEvents} />
-              )}
-              {chartAnalytics && (
-                <TopArtistsVenues
-                  artistMap={chartAnalytics.artistMap}
-                  venueMap={chartAnalytics.venueMap}
-                  artistsViewLimit={artistsViewLimit}
-                  venuesViewLimit={venuesViewLimit}
-                  uniqueArtists={chartAnalytics.uniqueArtists}
-                  uniqueVenues={chartAnalytics.uniqueVenues}
-                  events={chartFilteredEvents}
-                  artistAttendance={userProfileData?.data?.artistAttendance}
-                  filteredArtistCounts={filteredFavoriteArtistCounts}
-                  filteredArtistTotals={filteredArtistTotals}
-                  onCycleArtistsView={onCycleArtistsView}
-                  onCycleVenuesView={onCycleVenuesView}
-                  getArtistsViewLabel={getArtistsViewLabel}
-                  getVenuesViewLabel={getVenuesViewLabel}
-                />
+              {performersPending ? performersLoading : (
+                <WhenNear minH="900px">
+                  {favoriteAttendanceData.length > 0 && <FavoriteArtistsAttendance artists={favoriteAttendanceData} failed={userProfileData?.data?.failedArtists ?? []} onRetry={onRetryProfile} />}
+                  <ManualArtistAttendance key={userId} userId={userId} dateRange={dateRange} />
+                  {chartAnalytics && (
+                    <DistributionCharts topVenues={chartAnalytics.topVenues} topArtists={chartAnalytics.topArtists} totalEvents={chartAnalytics.totalEvents} />
+                  )}
+                  {chartAnalytics && (
+                    <TopArtistsVenues
+                      artistMap={chartAnalytics.artistMap}
+                      venueMap={chartAnalytics.venueMap}
+                      artistsViewLimit={artistsViewLimit}
+                      venuesViewLimit={venuesViewLimit}
+                      uniqueArtists={chartAnalytics.uniqueArtists}
+                      uniqueVenues={chartAnalytics.uniqueVenues}
+                      events={chartFilteredEvents}
+                      artistAttendance={userProfileData?.data?.artistAttendance}
+                      filteredArtistCounts={filteredFavoriteArtistCounts}
+                      filteredArtistTotals={filteredArtistTotals}
+                      onCycleArtistsView={onCycleArtistsView}
+                      onCycleVenuesView={onCycleVenuesView}
+                      getArtistsViewLabel={getArtistsViewLabel}
+                      getVenuesViewLabel={getVenuesViewLabel}
+                    />
+                  )}
+                </WhenNear>
               )}
             </ReportSection>
 
             <ReportSection id="connections" title={t("Connections", "共演アーティスト")} description={t("See which artists perform together. Compare with someone to find artists in both histories.", "一緒に出演することが多いアーティストを表示します。ほかの人と比べて、共通する出演者を確認できます。") }>
-              <ConnectionsSection key={userId} userId={userId} userLabel={profileName || userId} events={filteredEvents} range={dateRangeKey} recentUsers={recentUsers} />
+              {performersPending ? performersLoading : <WhenNear minH="560px"><ConnectionsSection key={userId} userId={userId} userLabel={profileName || userId} events={filteredEvents} range={dateRangeKey} recentUsers={recentUsers} /></WhenNear>}
             </ReportSection>
 
             {chartAnalytics && (
               <ReportSection id="events" title={t("Events", "イベント一覧")} description={filterByFavorites
                 ? t("Every event with a favorite artist in this range. Search, filter by venue, artist or month, and open it on Eventernote.", "この期間のお気に入りアーティスト出演イベントです。会場・アーティスト・月で絞り込み、Eventernoteで詳細を開けます。")
                 : t("Every event you attended in this range. Search, filter by venue, artist or month, and open it on Eventernote.", "この期間に参加したすべてのイベントです。会場・アーティスト・月で絞り込み、Eventernoteで詳細を開けます。")}>
+                <WhenNear minH="900px">
                 <RecentEventsList
                   key={`${userId}-${dateRangeKey.start}-${dateRangeKey.end}`}
                   events={chartFilteredEvents}
                   onExportPNG={onExportPNG}
                   eventsListRef={eventsListRef}
                 />
+                </WhenNear>
               </ReportSection>
             )}
           </VStack>

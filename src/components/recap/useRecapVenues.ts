@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RecapEnhancedEvent } from './normalizeRecapLog';
+import { fetchJson } from '~/shared/utils/fetchJson';
 import type { VenueDetailsResult } from '~/shared/types/venue';
 
 type Places = Record<string, { address: string }>;
@@ -43,10 +44,8 @@ export function useRecapVenues(events: RecapEnhancedEvent[], enabled: boolean) {
             queryFn: async () => {
               const params = new URLSearchParams({ ids: batch.join(',') });
               if (retryErrors) params.set('retry', '1');
-              const response = await fetch(`/api/places?${params}`);
-              const json = await response.json();
-              if (!response.ok || !json.success || !json.data?.places) throw new Error('Venue lookup failed');
-              return json.data.places;
+              const { data } = await fetchJson<{ data: { places: Record<string, VenueDetailsResult> } }>(`/api/places?${params}`, 'Venue lookup failed');
+              return data.places;
             },
             staleTime: retryErrors ? 0 : 30 * 60 * 1000,
             retry: false

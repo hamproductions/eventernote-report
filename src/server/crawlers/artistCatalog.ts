@@ -1,12 +1,19 @@
 import { parseHTML } from 'linkedom';
 import { cache } from '../services/cache';
+import { readBlock, recoverRows } from './completeList';
 import { readEventernote } from './readEventernote';
+
+interface CatalogEvent {
+  href: string;
+  date: string;
+}
 
 interface ArtistCatalog {
   name: string;
-  events: { href: string; date: string }[];
+  events: CatalogEvent[];
 }
 
+const PAGE_SIZE = 128;
 const pending = new Map<string, Promise<ArtistCatalog>>();
 
 async function readPage(href: string, page: number, limit: number) {
@@ -25,36 +32,33 @@ async function readPage(href: string, page: number, limit: number) {
 }
 
 async function crawlCatalog(href: string, startDate?: string, endDate?: string): Promise<ArtistCatalog> {
-  const first = await readPage(href, 1, 100);
-  const events = [...first.events];
-  const pages = Math.ceil(first.expected / 100);
-  for (let page = 2; page <= pages; page++) {
-    if (startDate && events.at(-1)!.date < startDate) break;
-    const result = await readPage(href, page, 100);
-    if (result.expected !== first.expected) throw new Error('Artist catalog changed while loading');
-    events.push(...result.events);
+  const first = await readPage(href, 1, PAGE_SIZE);
+  const { name, expected } = first;
+  const found = new Map<string, CatalogEvent>();
+  const readRows = async (limit: number, page: number) =>
+    limit === PAGE_SIZE && page === 1 ? first.events : (await readPage(href, page, limit)).events;
+  let coversRange = false;
+  for (let start = 0; start < expected && !coversRange; start += PAGE_SIZE) {
+    const { missing, added } = await readBlock(readRows, start, PAGE_SIZE, expected, found);
+    if (!added) throw new Error('Artist catalog is incomplete');
+    await recoverRows(readRows, start, PAGE_SIZE, expected, missing, found);
+    coversRange = Boolean(startDate) && [...found.values()].some(event => event.date < startDate!);
   }
-  let unique = new Map(events.map(event => [event.href, event]));
-  const complete = events.length === first.expected;
-  const coversRange = startDate && events.at(-1)?.date && events.at(-1)!.date < startDate;
-  const ordered = events.every((event, index) => !index || events[index - 1].date >= event.date);
-  if ((!complete && !coversRange) || unique.size !== events.length || !ordered) {
-    const bulk = await readPage(href, 1, 10000);
-    unique = new Map(bulk.events.map(event => [event.href, event]));
-    if (bulk.expected !== first.expected || unique.size !== first.expected) throw new Error('Artist catalog is incomplete');
-  }
+  if (!coversRange && found.size < expected) throw new Error('Artist catalog is incomplete');
   return {
-    name: first.name,
-    events: Array.from(unique.values()).filter(event =>
-      (!startDate || event.date >= startDate) && (!endDate || event.date <= endDate)
-    )
+    name,
+    events: [...found.values()]
+      .filter(event => (!startDate || event.date >= startDate) && (!endDate || event.date <= endDate))
+      .sort((a, b) => b.date.localeCompare(a.date))
   };
 }
 
+const catalogKey = (href: string, startDate?: string, endDate?: string) =>
+  `artist-catalog-v4:${href.match(/\/(\d+)$/)?.[1]}:${startDate || 'all'}:${endDate || 'all'}`;
+
 export async function fetchArtistCatalog(href: string, startDate?: string, endDate?: string): Promise<ArtistCatalog> {
-  const id = href.match(/\/(\d+)$/)?.[1];
-  if (!id) throw new Error('Invalid artist URL');
-  const key = `artist-catalog-v3:${id}:${startDate || 'all'}:${endDate || 'all'}`;
+  if (!/\/\d+$/.test(href)) throw new Error('Invalid artist URL');
+  const key = catalogKey(href, startDate, endDate);
   const cached = cache.get<ArtistCatalog>(key);
   if (cached) return cached;
   let request = pending.get(key);
@@ -62,12 +66,8 @@ export async function fetchArtistCatalog(href: string, startDate?: string, endDa
     request = crawlCatalog(href, startDate, endDate).then(result => {
       cache.set(key, result, 6 * 60 * 60);
       return result;
-    });
+    }).finally(() => pending.delete(key));
     pending.set(key, request);
   }
-  try {
-    return await request;
-  } finally {
-    if (pending.get(key) === request) pending.delete(key);
-  }
+  return request;
 }

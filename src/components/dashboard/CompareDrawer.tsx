@@ -81,7 +81,7 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
 
   const other = useQuery<{ data: { events: EnhancedEvent[] } }>({
     queryKey: ["events", otherId, range],
-    queryFn: () => fetchJson(`/api/events/user/${encodeURIComponent(otherId!)}?${params}`, t("Could not load events", "イベントを読み込めませんでした")),
+    queryFn: () => fetchJson(`/api/events/user/${encodeURIComponent(otherId!)}?${params}&wait=1`, t("Could not load events", "イベントを読み込めませんでした")),
     enabled: open && !!otherId,
     staleTime: 1000 * 60 * 30
   });
@@ -95,7 +95,7 @@ export function CompareDrawer({ open, onOpenChange, userId, userLabel, events, r
 
   const otherProfile = useQuery<{ data: { displayName: string; username: string } }>({
     queryKey: ["compare-name", otherId],
-    queryFn: () => fetchJson(`/api/user-profile/${encodeURIComponent(otherId!)}`, t("Could not load profile", "プロフィールを読み込めませんでした")),
+    queryFn: () => fetchJson(`/api/user-profile/${encodeURIComponent(otherId!)}?basic=1`, t("Could not load profile", "プロフィールを読み込めませんでした")),
     enabled: open && !!otherId && other.isSuccess,
     staleTime: 1000 * 60 * 60
   });

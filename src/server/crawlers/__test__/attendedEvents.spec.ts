@@ -1,70 +1,138 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchAttendedEvents, fetchRegisteredEvents } from '../attendedEvents';
+import { fetchArtistCatalog } from '../artistCatalog';
+import { fetchAttendedList } from '../attendedEvents';
 import { readEventernote } from '../readEventernote';
+import { fetchFirstList, fetchRegisteredEvents, fetchRegisteredList } from '../registeredEvents';
+import { fetchUserProfile } from '../userProfile';
+import { FakeEventernote, type FakeEvent } from './fakeEventernote';
 
 vi.mock('../readEventernote', () => ({ readEventernote: vi.fn() }));
 vi.mock('../../services/cache', () => ({ cache: { get: () => null, set: vi.fn() } }));
 
-const calendar = '<html><head><title>Demoの参加イベント一覧 (1)</title></head><body><a href="/users/DemoUser/events/?year=2026&month=1">1</a></body></html>';
-const month = `<div class="gb_event_list clearfix"><ul><li>
-  <div class="date"><p>2026-01-01 (木)</p></div>
-  <div class="event"><h4><a href="/events/1">Event</a></h4></div>
-  <div class="place"><a href="/places/1">Venue</a></div>
-</li></ul></div>`;
+const serve = (site: FakeEventernote) =>
+  vi.mocked(readEventernote).mockImplementation(async url => site.read(url));
+const january = (count: number): FakeEvent[] => Array.from({ length: count }, (_, index) => ({
+  id: index + 1,
+  date: `2026-01-${String(index + 1).padStart(2, '0')}`,
+  artists: [7]
+}));
+const ids = (events: { href: string }[]) => events.map(event => Number(event.href.split('/').pop())).sort((a, b) => a - b);
 
 beforeEach(() => {
+  vi.useRealTimers();
   vi.mocked(readEventernote).mockReset();
-  vi.mocked(readEventernote).mockImplementation(async url =>
-    url.includes('year=') ? month : calendar
-  );
+  vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-describe('attendance calendar reconciliation', () => {
+describe('attendance calendar', () => {
   it.each(['DemoUser', 'demouser', 'DEMOUSER'])('accepts canonical profile links for %s', async user => {
-    const events = await fetchRegisteredEvents(user, '2026-01-01', '2026-12-31');
-    expect(events.map(event => event.href)).toEqual(['/events/1']);
-    expect(readEventernote).toHaveBeenLastCalledWith(
-      'https://www.eventernote.com/users/DemoUser/events/?year=2026&month=1&limit=10000', 2
-    );
+    serve(new FakeEventernote(january(1)));
+    expect(ids(await fetchRegisteredEvents(user, '2026-01-01', '2026-12-31'))).toEqual([1]);
   });
 
   it('rejects calendar links for a different profile', async () => {
+    serve(new FakeEventernote(january(1)));
     await expect(fetchRegisteredEvents('OtherUser', '2026-01-01', '2026-12-31'))
       .rejects.toThrow('Attendance calendar does not reconcile with registrations');
   });
 
-  it('rejects an incomplete month instead of caching partial attendance', async () => {
-    vi.mocked(readEventernote).mockImplementation(async url =>
-      url.includes('year=') ? '<html></html>' : calendar
-    );
-    await expect(fetchRegisteredEvents('DemoUser', '2026-01-01', '2026-12-31'))
-      .rejects.toThrow('Incomplete attendance month');
+  it('rejects an empty month page', async () => {
+    const site = new FakeEventernote(january(1));
+    vi.mocked(readEventernote).mockImplementation(async url => url.includes('year=') ? '<html></html>' : site.read(url));
+    await expect(fetchRegisteredEvents('DemoUser', '2026-01-01', '2026-12-31')).rejects.toThrow('Incomplete attendance month');
+  });
+});
+
+describe('events that Eventernote leaves out of its lists', () => {
+  it('finds every dropped event of a month', async () => {
+    const site = new FakeEventernote(january(23), new Set([1, 2, 9, 14, 15, 23]));
+    serve(site);
+    const { events, missing } = await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31');
+    expect(ids(events)).toEqual(ids(january(23).map(({ id }) => ({ href: `/events/${id}` }))));
+    expect(missing).toBe(0);
+    expect(site.requests.length).toBeLessThan(26);
+  });
+
+  it('shows the first list while it still looks for the rest', async () => {
+    const site = new FakeEventernote(january(16), new Set([4, 9]));
+    vi.mocked(readEventernote).mockImplementation(async url => {
+      if (!url.includes('limit=16')) await new Promise(resolve => setTimeout(resolve, 150));
+      return site.read(url);
+    });
+    const first = await fetchFirstList('DemoUser', '2026-01-01', '2026-12-31');
+    expect(first).toMatchObject({ searching: 2, missing: 0 });
+    expect(first.events).toHaveLength(14);
+    expect((await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31')).events).toHaveLength(16);
+  });
+
+  it('finds them in the whole history too', async () => {
+    const events = Array.from({ length: 300 }, (_, index) => ({
+      id: index + 1,
+      date: `${2000 + Math.floor(index / 10)}-${String((index % 10) + 1).padStart(2, '0')}-15`
+    }));
+    serve(new FakeEventernote(events, new Set([3, 77, 78, 250])));
+    const list = await fetchRegisteredList('DemoUser');
+    expect(list.events).toHaveLength(300);
+    expect(list.missing).toBe(0);
+  });
+
+  it('says how many it could not find', async () => {
+    serve(new FakeEventernote(january(8), new Set([4]), new Set([4])));
+    const { events, missing } = await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31');
+    expect(ids(events)).toEqual([1, 2, 3, 5, 6, 7, 8]);
+    expect(missing).toBe(1);
+  });
+
+  it('finds them in artist lists', async () => {
+    serve(new FakeEventernote(january(20), new Set([5, 6, 20])));
+    expect((await fetchArtistCatalog('/actors/a/7')).events).toHaveLength(20);
   });
 });
 
 describe('event pages', () => {
-  const page = (date: string) => `<div class="span8 page"><h2>Event</h2></div><table class="table">
-    <tr><td>開催日時</td><td>${date}</td></tr><tr><td>開催場所</td><td>Venue</td></tr></table>`;
-  const answer = (...pages: (string | Error)[]) =>
+  const answer = (id: number, ...pages: (string | Error)[]) => {
+    const site = new FakeEventernote(january(3));
     vi.mocked(readEventernote).mockImplementation(async url => {
-      if (!url.includes('/events/1')) return url.includes('year=') ? month : calendar;
-      const next = pages.shift();
-      if (!next || next instanceof Error) throw next ?? new Error('No more pages');
+      if (!url.endsWith(`/events/${id}`)) return site.read(url);
+      const next = pages.length ? pages.shift()! : site.read(url);
+      if (next instanceof Error) throw next;
       return next;
     });
+    return site;
+  };
+  const outdated = new FakeEventernote([{ id: 2, date: '2025-12-31' }]).read('https://www.eventernote.com/events/2');
 
   it.each([
     ['fails once', new Error('HTTP 502')],
-    ['is out of date', page('2025-12-31')]
+    ['is out of date', outdated]
   ])('reads a page again when it %s', async (_, first) => {
-    answer(first, page('2026-01-01'));
-    const events = await fetchAttendedEvents('DemoUser', { startDate: '2026-01-01', endDate: '2026-12-31' });
-    expect(events.map(event => event.name)).toEqual(['Event']);
+    answer(2, first);
+    const { events, unverified } = await fetchAttendedList('DemoUser', '2026-01-01', '2026-12-31');
+    expect(events.every(event => event.artists.length === 1)).toBe(true);
+    expect(unverified).toBe(0);
   });
 
-  it('still refuses a date that never matches', async () => {
-    answer(page('2025-12-31'), page('2025-12-31'));
-    await expect(fetchAttendedEvents('DemoUser', { startDate: '2026-01-01', endDate: '2026-12-31' }))
-      .rejects.toThrow('Event date mismatch');
+  it('reads a page in a second round after Eventernote was down', async () => {
+    vi.useFakeTimers();
+    answer(2, new Error('HTTP 502'), new Error('HTTP 502'));
+    const request = fetchAttendedList('DemoUser', '2026-01-01', '2026-12-31');
+    await vi.runAllTimersAsync();
+    expect((await request).unverified).toBe(0);
   });
+
+  it('keeps the report when one page cannot be read, and says so', async () => {
+    vi.useFakeTimers();
+    answer(2, ...Array.from({ length: 4 }, () => new Error('HTTP 502')));
+    const request = fetchAttendedList('DemoUser', '2026-01-01', '2026-12-31');
+    await vi.runAllTimersAsync();
+    const { events, unverified } = await request;
+    expect(ids(events)).toEqual([1, 2, 3]);
+    expect(unverified).toBe(1);
+    expect(events.find(event => event.href === '/events/2')?.detailsMissing).toBe(true);
+  });
+});
+
+it('reads the ID without the display name from Eventernote’s broken heading', async () => {
+  serve(new FakeEventernote(january(1)));
+  expect(await fetchUserProfile('DemoUser')).toMatchObject({ username: 'DemoUser', displayName: 'Demo' });
 });

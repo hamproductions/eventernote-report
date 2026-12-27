@@ -20,6 +20,19 @@ const redirectMatome = ({ request }: { request: Request }) => {
   return new Response(null, { status: 308, headers: { Location: `${url.pathname}${url.search}` } });
 };
 
+// Elysia fails on HEAD for handlers that return a Response, and its CORS plugin marks every answer
+// as `Vary: *`, which stops browsers and Cloudflare from keeping any file.
+app
+  .onRequest(async ({ request }) => {
+    if (request.method !== 'HEAD') return;
+    const { status, headers } = await app.handle(new Request(request.url, { headers: request.headers }));
+    return new Response(null, { status, headers });
+  })
+  .use(cors({ credentials: true }))
+  .onRequest(({ request, set }) => {
+    if (!new URL(request.url).pathname.startsWith('/api/')) delete set.headers.vary;
+  });
+
 // Setup Vike dev middleware in development
 if (!isProduction) {
   const { createDevMiddleware } = await import('vike/server');
@@ -27,12 +40,18 @@ if (!isProduction) {
   app.use(connect(devMiddleware));
 } else {
   // In production, serve static assets
-  app.use(
-    staticPlugin({
+  app
+    .use(staticPlugin({
+      assets: join(root, 'dist', 'client', 'assets'),
+      prefix: '/assets',
+      maxAge: 31536000,
+      directive: 'immutable'
+    }))
+    .use(staticPlugin({
       assets: join(root, 'dist', 'client'),
+      ignorePatterns: [/\/client\/assets\//],
       prefix: '/'
-    })
-  );
+    }));
 }
 
 app
@@ -41,7 +60,6 @@ app
   })
   // Middleware
   .use(logger())
-  .use(cors({ credentials: true }))
 
   // Health check
   .use(healthRoute)
@@ -63,6 +81,7 @@ app
 
   // Vike SSR handler - must be last
   .get('/*', async ({ request }) => {
+    if (/\.\w+$/.test(new URL(request.url).pathname)) return new Response('Not found', { status: 404 });
     const pageContextInit = { urlOriginal: request.url };
     const pageContext = await renderPage(pageContextInit);
     const { httpResponse } = pageContext;

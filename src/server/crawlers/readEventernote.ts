@@ -1,11 +1,22 @@
 const MAX_ACTIVE = 4;
 const MIN_GAP_MS = 125;
-const MAX_WAITING = 64;
-const MAX_QUEUE_MS = 15000;
-const waiting: { priority: number; resolve: () => void }[] = [];
+const MAX_WAITING = 256;
+const MAX_QUEUE_MS = 60_000;
+const REQUEST_MS = 15_000;
+const LARGE_LIST_MS = 40_000;
+const RETRY_DELAYS_MS = [1000, 4000];
+const FAILURES_BEFORE_PAUSE = 4;
+const PAUSE_MS = 20_000;
+const waiting: { priority: number; resolve: () => void; reject: (error: Error) => void }[] = [];
 const pending = new Map<string, Promise<string>>();
 let active = 0;
 let nextSlot = 0;
+let failuresInRow = 0;
+let pausedUntil = 0;
+
+class NotRetryable extends Error {}
+
+const pauseError = () => new NotRetryable('Eventernote is not answering right now; retry later');
 
 async function pace() {
   const now = Date.now();
@@ -17,7 +28,7 @@ async function pace() {
 export async function readEventernote(url: string, priority = 0): Promise<string> {
   let request = pending.get(url);
   if (!request) {
-    request = read(url, priority);
+    request = readWithRetries(url, priority);
     pending.set(url, request);
   }
   try {
@@ -27,31 +38,73 @@ export async function readEventernote(url: string, priority = 0): Promise<string
   }
 }
 
-async function read(url: string, priority: number): Promise<string> {
-  if (active >= MAX_ACTIVE) await new Promise<void>((resolve, reject) => {
+async function readWithRetries(url: string, priority: number): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read(url, priority);
+    } catch (error) {
+      if (error instanceof NotRetryable || attempt >= RETRY_DELAYS_MS.length || Date.now() < pausedUntil) throw error;
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
+function noteFailure(pauseNow = false) {
+  if (++failuresInRow < FAILURES_BEFORE_PAUSE && !pauseNow) return;
+  failuresInRow = 0;
+  pausedUntil = Date.now() + PAUSE_MS;
+  for (const request of waiting.splice(0)) request.reject(pauseError());
+}
+
+function waitForTurn(priority: number): Promise<void> {
+  return new Promise((resolve, reject) => {
     if (waiting.length >= MAX_WAITING) {
-      reject(new Error('Eventernote request queue is full; retry later'));
+      reject(new NotRetryable('Eventernote request queue is full; retry later'));
       return;
     }
     const timeout = setTimeout(() => {
       const index = waiting.indexOf(request);
       if (index >= 0) waiting.splice(index, 1);
-      reject(new Error('Eventernote request queue timed out; retry later'));
+      reject(new NotRetryable('Eventernote request queue timed out; retry later'));
     }, MAX_QUEUE_MS);
-    const request = { priority, resolve: () => { clearTimeout(timeout); resolve(); } };
+    const request = {
+      priority,
+      resolve: () => { clearTimeout(timeout); resolve(); },
+      reject: (error: Error) => { clearTimeout(timeout); reject(error); }
+    };
     const index = waiting.findIndex(item => item.priority < priority);
     if (index < 0) waiting.push(request);
     else waiting.splice(index, 0, request);
   });
+}
+
+async function read(url: string, priority: number): Promise<string> {
+  if (Date.now() < pausedUntil) throw pauseError();
+  if (active >= MAX_ACTIVE) await waitForTurn(priority);
   else active++;
   try {
     await pace();
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(15000),
-      headers: { 'User-Agent': 'eventernote-report (personal attendance stats; cached, rate-limited)' }
-    });
-    if (!response.ok) throw new Error(`Eventernote returned HTTP ${response.status}`);
-    return await response.text();
+    if (Date.now() < pausedUntil) throw pauseError();
+    let response: Response;
+    let body: string;
+    try {
+      response = await fetch(url, {
+        signal: AbortSignal.timeout(/limit=\d{4,}/.test(url) ? LARGE_LIST_MS : REQUEST_MS),
+        headers: { 'User-Agent': 'eventernote-report (personal attendance stats; cached, rate-limited)' }
+      });
+      body = await response.text();
+    } catch (error) {
+      noteFailure();
+      throw error;
+    }
+    if (response.ok) {
+      failuresInRow = 0;
+      return body;
+    }
+    const message = `Eventernote returned HTTP ${response.status}`;
+    if (response.status === 429 || response.status === 503) noteFailure(true);
+    else if (response.status >= 500) noteFailure();
+    throw response.status >= 500 ? new Error(message) : new NotRetryable(message);
   } finally {
     const next = waiting.shift();
     if (next) next.resolve();

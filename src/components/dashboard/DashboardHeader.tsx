@@ -236,7 +236,7 @@ export function DashboardHeader({
             </styled.button>
             <Box as="span" hideBelow="md" display="inline-flex" alignItems="center">
               <span aria-hidden>·&nbsp;</span>{t(`${userProfile.totalEvents} registrations`, `参加登録 ${userProfile.totalEvents}件`)}
-              <InfoTip label={t("Registrations", "参加登録")}>{t("Every event on the Eventernote profile, including upcoming ones and duplicates. The report counts only attended events up to today.", "Eventernoteプロフィールにある今後の予定や重複を含む全イベント数です。このレポートでは今日までに参加したイベントを集計します。")}</InfoTip>
+              <InfoTip label={t("Registrations", "参加登録")}>{t("Every event on the Eventernote profile, for all years and including upcoming ones. The report counts the events in the selected range up to today.", "Eventernoteプロフィールにある全期間のイベント数で、今後の予定も含みます。このレポートでは、選択した期間のうち今日までのイベントを集計します。")}</InfoTip>
             </Box>
           </HStack>
         )}

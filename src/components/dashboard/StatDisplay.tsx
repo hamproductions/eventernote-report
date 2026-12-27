@@ -8,10 +8,11 @@ import { type StatSection, type StatItem, createStatSections, getStreakUnit } fr
 
 interface StatDisplayProps {
   analytics: any;
+  pending?: ReadonlySet<string>;
   sections?: StatSection[]; // Optional: override default sections
 }
 
-export function StatDisplay({ analytics, sections }: StatDisplayProps) {
+export function StatDisplay({ analytics, pending, sections }: StatDisplayProps) {
   const { t, localeTag } = useLocale();
   if (!analytics) return null;
   const displaySections = sections ?? createStatSections(t, localeTag);
@@ -28,7 +29,7 @@ export function StatDisplay({ analytics, sections }: StatDisplayProps) {
                 </Text>
                 <Box display="grid" gap="4" className={section.columns}>
                   {section.stats.map((stat) => (
-                    <StatCard key={stat.id} stat={stat} analytics={analytics} t={t} localeTag={localeTag} />
+                    <StatCard key={stat.id} stat={stat} analytics={analytics} pending={pending?.has(stat.id)} t={t} localeTag={localeTag} />
                   ))}
                 </Box>
               </VStack>
@@ -43,11 +44,12 @@ export function StatDisplay({ analytics, sections }: StatDisplayProps) {
 interface StatCardProps {
   stat: StatItem;
   analytics: any;
+  pending?: boolean;
   t: (english: string, japanese: string) => string;
   localeTag: 'en-US' | 'ja-JP';
 }
 
-function StatCard({ stat, analytics, t, localeTag }: StatCardProps) {
+function StatCard({ stat, analytics, pending, t, localeTag }: StatCardProps) {
   const primaryValue = stat.accessor(analytics);
   const secondaryValue = stat.secondaryAccessor?.(analytics);
   const formattedPrimaryValue = typeof primaryValue === 'number'
@@ -77,7 +79,9 @@ function StatCard({ stat, analytics, t, localeTag }: StatCardProps) {
         {stat.help && <InfoTip label={stat.label}>{stat.help}</InfoTip>}
       </Text>
 
-      {stat.format === 'date' && secondaryValue ? (
+      {pending ? (
+        <Text size="sm" color="fg.muted" py="2">{t('Still loading…', '読み込み中…')}</Text>
+      ) : stat.format === 'date' && secondaryValue ? (
         // Date range format
         <VStack gap="0" alignItems="flex-start">
           <Text size="sm" fontWeight="semibold" color="fg.default">

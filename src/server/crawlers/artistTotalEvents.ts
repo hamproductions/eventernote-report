@@ -1,5 +1,7 @@
 import { fetchArtistCatalog } from './artistCatalog';
 
+const ARTISTS_AT_ONCE = 3;
+
 export interface ArtistEventCount {
   name: string;
   href: string;
@@ -17,35 +19,26 @@ export async function fetchArtistsTotalEvents(
   artists: { name: string; href: string }[],
   startDate?: string,
   endDate?: string
-): Promise<ArtistEventCount[]> {
-  const batchSize = 10;
-  const results: ArtistEventCount[] = [];
-
-  for (let i = 0; i < artists.length; i += batchSize) {
-    const batch = artists.slice(i, i + batchSize);
-
-    const batchResults = await Promise.all(
-      batch.map(async (artist) => {
-        try {
-          const catalog = await fetchArtistCatalog(artist.href, startDate, endDate);
-          return {
-            name: artist.name,
-            href: artist.href,
-            totalEvents: catalog.events.length,
-            eventDates: catalog.events.map(event => event.date),
-            eventIds: catalog.events.map(event => event.href)
-          };
-        } catch (error) {
-          console.error(`Failed to fetch events for ${artist.name}:`, error);
-          throw error;
-        }
-      })
-    );
-
-    results.push(...batchResults);
-
-    console.log(`📊 Artist events progress: ${results.length}/${artists.length}`);
-  }
-
-  return results;
+): Promise<{ counts: ArtistEventCount[]; failed: string[] }> {
+  const queue = [...artists];
+  const counts: ArtistEventCount[] = [];
+  const failed: string[] = [];
+  await Promise.all(Array.from({ length: ARTISTS_AT_ONCE }, async () => {
+    for (let artist = queue.shift(); artist; artist = queue.shift()) {
+      try {
+        const { events } = await fetchArtistCatalog(artist.href, startDate, endDate);
+        counts.push({
+          name: artist.name,
+          href: artist.href,
+          totalEvents: events.length,
+          eventDates: events.map(event => event.date),
+          eventIds: events.map(event => event.href)
+        });
+      } catch (error) {
+        console.error('Failed to fetch artist events:', error instanceof Error ? error.message : error);
+        failed.push(artist.name);
+      }
+    }
+  }));
+  return { counts, failed };
 }

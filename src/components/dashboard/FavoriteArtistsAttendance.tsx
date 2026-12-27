@@ -1,6 +1,7 @@
 import { VStack, HStack, Box } from "styled-system/jsx";
 import { css } from "styled-system/css";
 import * as Card from "~/components/ui/styled/card";
+import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
 import { InfoTip } from "./InfoTip";
 import { useLocale } from "~/contexts/LocaleContext";
@@ -15,9 +16,11 @@ interface ArtistAttendanceData {
 
 interface FavoriteArtistsAttendanceProps {
   artists: ArtistAttendanceData[];
+  failed: string[];
+  onRetry: () => void;
 }
 
-export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendanceProps) {
+export function FavoriteArtistsAttendance({ artists, failed, onRetry }: FavoriteArtistsAttendanceProps) {
   const { t } = useLocale();
   if (!artists.length) return null;
 
@@ -49,6 +52,12 @@ export function FavoriteArtistsAttendance({ artists }: FavoriteArtistsAttendance
         </HStack>
       </Card.Header>
       <Card.Body>
+        {failed.length > 0 && (
+          <HStack role="alert" gap="3" mb="3" flexWrap="wrap">
+            <Text size="sm">{t(`Not loaded: ${failed.join(", ")}`, `読み込めなかったアーティスト：${failed.join("、")}`)}</Text>
+            <Button size="sm" variant="outline" onClick={onRetry}>{t("Try again", "再試行")}</Button>
+          </HStack>
+        )}
         <VStack gap="0" alignItems="stretch">
           {/* Desktop header row — hidden on mobile */}
           <HStack

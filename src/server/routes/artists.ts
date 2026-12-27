@@ -1,7 +1,7 @@
 import { reportServerError } from '../services/errorReporting';
 import { Elysia, t } from 'elysia';
 import { parseHTML } from 'linkedom';
-import { fetchRegisteredEvents } from '../crawlers/attendedEvents';
+import { fetchRegisteredEvents } from '../crawlers/registeredEvents';
 import { fetchArtistCatalog } from '../crawlers/artistCatalog';
 import { readEventernote } from '../crawlers/readEventernote';
 

@@ -1,4 +1,4 @@
-import { attendanceCacheKey, fetchRegisteredEvents } from '../crawlers/attendedEvents';
+import { fetchRegisteredList, registeredLoadedAt } from '../crawlers/registeredEvents';
 import { cache } from './cache';
 import type { ScheduleSnapshot } from '../../shared/types/schedule';
 
@@ -17,21 +17,19 @@ export function scheduleMonthRange(month: string, now = new Date()) {
 
 export async function fetchSchedule(userId: string, month: string): Promise<ScheduleSnapshot> {
   const range = scheduleMonthRange(month);
-  const key = `schedule-v2:${userId.toLowerCase()}:${month}`;
+  const key = `schedule-v3:${userId.toLowerCase()}:${month}`;
   const cached = cache.get<ScheduleSnapshot>(key);
   if (cached) return cached;
   const existing = pending.get(key);
   if (existing) return existing;
   const request = (async () => {
-    const registrationKey = attendanceCacheKey(userId, range.startDate, range.endDate);
-    const loadedAtKey = `registered-loaded-at:${registrationKey}`;
-    if (!cache.get<string>(loadedAtKey)) cache.delete(`registered-${registrationKey}`);
-    const registrations = await fetchRegisteredEvents(userId, range.startDate, range.endDate);
-    const loadedAt = new Date(cache.get<string>(loadedAtKey)!);
-    const expiresAt = loadedAt.getTime() + 60 * 60 * 1000;
+    const { events: registrations, missing } = await fetchRegisteredList(userId, range.startDate, range.endDate);
+    const loadedAt = new Date(registeredLoadedAt(userId, range.startDate, range.endDate) ?? Date.now());
+    const expiresAt = loadedAt.getTime() + (missing ? 2 : 60) * 60 * 1000;
     const snapshot: ScheduleSnapshot = {
       userId,
       month,
+      missing,
       events: registrations.map(({ name, href, date, place }) => ({ name, href, date, place })),
       loadedAt: loadedAt.toISOString(),
       expiresAt: new Date(expiresAt).toISOString()

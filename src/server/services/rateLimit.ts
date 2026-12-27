@@ -46,7 +46,7 @@ export class RateLimiter {
   }
 }
 
-export const rateLimit = (maxRequests = 60, windowMs = 60_000) => {
+export const rateLimit = (maxRequests = 240, windowMs = 60_000) => {
   const limiter = new RateLimiter(maxRequests, windowMs);
 
   setInterval(() => limiter.cleanup(), 5 * 60 * 1000);

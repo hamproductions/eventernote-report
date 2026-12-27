@@ -64,3 +64,7 @@ export function getTodayJstIso(now = new Date()): string {
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
+
+export function todayInJapan(): Date {
+  return new Date(`${getTodayJstIso()}T00:00:00`);
+}

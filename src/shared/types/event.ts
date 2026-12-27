@@ -11,12 +11,19 @@ export interface Event {
 export interface EnhancedEvent extends Event {
   artists: string[];
   attendees?: number;
+  detailsMissing?: boolean;
   description?: string;
   imageUrl?: string;
   parsedDate: Date;
   dayOfWeek: string; // 'Monday', 'Tuesday', etc.
   month: string; // 'January', 'February', etc.
   year: number;
+}
+
+export interface AttendedList {
+  events: EnhancedEvent[];
+  missing: number;
+  unverified: number;
 }
 
 // Date Range for filtering

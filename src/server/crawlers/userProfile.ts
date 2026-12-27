@@ -17,7 +17,7 @@ export interface FavoriteArtistWithCount {
 }
 
 export async function fetchUserProfile(userId: string): Promise<UserProfile> {
-  const url = `https://www.eventernote.com/users/${userId}`;
+  const url = `https://www.eventernote.com/users/${encodeURIComponent(userId)}`;
 
   const html = await readEventernote(url, 2);
   const { document } = parseHTML(html);
@@ -39,7 +39,7 @@ export async function fetchUserProfile(userId: string): Promise<UserProfile> {
   }
 
   const profileDiv = document.querySelector('div.gb_users_side_profile');
-  const username = profileDiv?.querySelector('h2.name1')?.textContent?.trim() || userId;
+  const username = profileDiv?.querySelector('h2.name1')?.childNodes[0]?.textContent?.trim() || userId;
   const displayName = profileDiv?.querySelector('h3.name2')?.textContent?.trim() || '';
 
   const artistItems = document.querySelectorAll('ul.gb_actors_list li');

@@ -33,9 +33,6 @@ export function RadarChart({ radarStats }: RadarChartProps) {
     return () => observer.disconnect();
   }, []);
 
-  // Log radar stats to browser console for debugging
-  console.log("🎯 RADAR STATS:", radarStats);
-
   // Transform radar stats into chart data format - clip values at 100 for display, show raw values in tooltip
   const chartData = [
     {

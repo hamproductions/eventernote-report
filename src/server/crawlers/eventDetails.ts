@@ -25,10 +25,7 @@ export async function scrapeEventDetails(
     const cacheKey = `event-details:${eventHref}`;
     const cached = refresh ? null : cache.get<EventDetails>(cacheKey);
 
-    if (cached) {
-      console.log(`📦 Cache hit for event: ${eventHref}`);
-      return cached;
-    }
+    if (cached) return cached;
 
     // Scrape event page
     const html = await readEventernote(url, 1);
@@ -88,12 +85,10 @@ export async function scrapeEventDetails(
     const isPast = date < new Date().toISOString().slice(0, 10);
     cache.set(cacheKey, result, isPast ? 30 * 24 * 60 * 60 : 24 * 60 * 60);
 
-    console.log(`✅ Scraped event details: ${eventHref} (${uniqueArtists.length} artists)`);
-
     return result;
 
   } catch (error) {
-    console.error(`❌ Error scraping event ${eventHref}:`, error);
+    console.error(`❌ Error scraping event ${eventHref}:`, error instanceof Error ? error.message : error);
     throw error;
   }
 }

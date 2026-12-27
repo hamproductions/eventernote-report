@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { todayInJapan } from '../shared/utils/dateUtils';
 
 interface DateRange {
   startDate: Date | null;
@@ -46,8 +47,8 @@ export function ReportProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [recentUsers, setRecentUsers] = useState<RecentUser[]>([]);
   const [dateRange, setDateRange] = useState<DateRange>({
-    startDate: new Date(new Date().getFullYear(), 0, 1), // January 1st of current year
-    endDate: new Date() // Today - excludes future events
+    startDate: new Date(todayInJapan().getFullYear(), 0, 1), // January 1st of current year
+    endDate: todayInJapan() // Today - excludes future events
   });
 
   useEffect(() => {
@@ -86,8 +87,8 @@ export function ReportProvider({ children }: { children: ReactNode }) {
     } else {
       localStorage.removeItem('eventernote-user-id');
       setDateRange({
-        startDate: new Date(new Date().getFullYear(), 0, 1),
-        endDate: new Date()
+        startDate: new Date(todayInJapan().getFullYear(), 0, 1),
+        endDate: todayInJapan()
       });
     }
   };

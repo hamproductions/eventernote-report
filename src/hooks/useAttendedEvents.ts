@@ -4,6 +4,7 @@ import type { AttendedList } from '~/shared/types/event';
 import { attendanceUrl } from '~/shared/utils/attendanceUrl';
 import { getTodayJstIso } from '~/shared/utils/dateUtils';
 import { fetchJson } from '~/shared/utils/fetchJson';
+import { requireComplete } from '~/shared/utils/requireComplete';
 
 export interface EventRange {
   start: string | null;
@@ -11,12 +12,13 @@ export interface EventRange {
 }
 
 /** Attended events for one person: same endpoint, cache key and date filtering as the dashboard. */
-export function useAttendedEvents(userId: string | null, range: EventRange, options: { includeProfile?: boolean; cutoffDate?: string } = {}) {
+export function useAttendedEvents(userId: string | null, range: EventRange, options: { includeProfile?: boolean; cutoffDate?: string; completeOnly?: boolean } = {}) {
   const reread = useRef(false);
   const events = useQuery<{ data: AttendedList }>({
     queryKey: ['events', userId, range],
     queryFn: () => fetchJson(attendanceUrl(userId!, range, reread.current ? { refresh: '1', wait: '1' } : { wait: '1' }), 'Could not load events'),
     enabled: !!userId,
+    select: options.completeOnly ? requireComplete : undefined,
     staleTime: 1000 * 60 * 30
   });
 

@@ -127,9 +127,9 @@ export function RecapPage() {
   const { events, loaded, error, retry, progress } = useAttendedEvents(
     activeUserId,
     range,
-    { includeProfile: false, cutoffDate: range.end }
+    { includeProfile: false, cutoffDate: range.end, completeOnly: true }
   );
-  const previous = useAttendedEvents(loaded ? activeUserId : null, previousRange, { includeProfile: false, cutoffDate: previousRange.end });
+  const previous = useAttendedEvents(loaded ? activeUserId : null, previousRange, { includeProfile: false, cutoffDate: previousRange.end, completeOnly: true });
   const favorites = useQuery<{ data: { name: string; href: string }[] }>({
     queryKey: ['favoriteArtists', activeUserId],
     queryFn: () => fetchJson(`/api/favorite-artists/user/${encodeURIComponent(activeUserId!)}`, 'Could not load favorites'),

@@ -1,7 +1,8 @@
 import { cache } from '../services/cache';
 import type { AttendedList, EnhancedEvent } from '../../shared/types/event';
 import { getTodayJstIso } from '../../shared/utils/dateUtils';
-import { scrapeEventDetails } from './eventDetails';
+import { BrokenPage, scrapeEventDetails } from './eventDetails';
+import { MissingPage } from './readEventernote';
 import { attendanceCacheKey, fetchRegisteredList } from './registeredEvents';
 
 const DETAILS_AT_ONCE = 6;
@@ -46,20 +47,29 @@ export async function fetchAttendedEvents(
   return events.slice(0, options.limit || 10000);
 }
 
-async function verifyEvent(event: EnhancedEvent): Promise<EnhancedEvent> {
+/** `isUnread`: the page did not arrive, so another try can help. A page that is gone or says something else stays that way. */
+async function verifyEvent(event: EnhancedEvent): Promise<{ event: EnhancedEvent; isUnread: boolean }> {
+  let isUnread = false;
   for (const refresh of [false, true]) {
-    const details = await scrapeEventDetails(event.href, refresh).catch(() => null);
+    const details = await scrapeEventDetails(event.href, refresh).catch((error: unknown) => {
+      isUnread = !(error instanceof MissingPage || error instanceof BrokenPage);
+      return null;
+    });
+    if (details) isUnread = false;
     if (details?.date !== event.date.slice(0, 10)) continue;
     return {
-      ...event,
-      name: details.name,
-      place: details.place,
-      venueHref: details.venueHref ?? (event.place === details.place ? event.venueHref : undefined),
-      artists: details.artists,
-      attendees: event.attendees ?? details.attendees
+      isUnread,
+      event: {
+        ...event,
+        name: details.name,
+        place: details.place,
+        venueHref: details.venueHref ?? (event.place === details.place ? event.venueHref : undefined),
+        artists: details.artists,
+        attendees: event.attendees ?? details.attendees
+      }
     };
   }
-  return { ...event, detailsMissing: true };
+  return { isUnread, event: { ...event, detailsMissing: true } };
 }
 
 function readVerifiedMonths(userId: string, events: EnhancedEvent[]): Map<string, EnhancedEvent> {
@@ -85,16 +95,20 @@ function keepVerifiedMonths(userId: string, events: EnhancedEvent[], known: Map<
 async function crawlAttendedEvents(userId: string, startDate?: string, endDate?: string): Promise<AttendedList> {
   const key = attendanceCacheKey(userId, startDate, endDate);
   progress.set(key, { stage: 'listing', loaded: 0, total: 0 });
-  const { events, missing } = await fetchRegisteredList(userId, startDate, endDate);
+  const { events, missing, unread = 0 } = await fetchRegisteredList(userId, startDate, endDate);
   const known = readVerifiedMonths(userId, events);
   const verified: EnhancedEvent[] = new Array(events.length);
+  const unreadDetails = new Set<number>();
   let loaded = 0;
   const verify = async (open: number[]) => {
     await Promise.all(Array.from({ length: DETAILS_AT_ONCE }, async () => {
       for (let index = open.shift(); index !== undefined; index = open.shift()) {
         const event = events[index];
         const earlier = known.get(event.href);
-        verified[index] = earlier?.date === event.date ? earlier : await verifyEvent(event);
+        const answer = earlier?.date === event.date ? { event: earlier, isUnread: false } : await verifyEvent(event);
+        verified[index] = answer.event;
+        if (answer.isUnread) unreadDetails.add(index);
+        else unreadDetails.delete(index);
         if (!verified[index].detailsMissing) loaded++;
         progress.set(key, { stage: 'details', loaded, total: events.length });
       }
@@ -102,13 +116,13 @@ async function crawlAttendedEvents(userId: string, startDate?: string, endDate?:
     return events.flatMap((_, index) => verified[index].detailsMissing ? [index] : []);
   };
   progress.set(key, { stage: 'details', loaded, total: events.length });
-  const unread = await verify(events.map((_, index) => index));
-  if (unread.length) {
+  const open = await verify(events.map((_, index) => index));
+  if (open.length) {
     await new Promise(resolve => setTimeout(resolve, SECOND_ROUND_MS));
-    await verify(unread);
+    await verify(open);
   }
   keepVerifiedMonths(userId, verified, known);
-  const list = { events: verified, missing, unverified: verified.filter(event => event.detailsMissing).length };
+  const list = { events: verified, missing, unread: unread + unreadDetails.size, unverified: verified.filter(event => event.detailsMissing).length };
   cache.set(key, list, list.missing || list.unverified ? 2 * 60 : HOUR);
   return list;
 }

@@ -22,7 +22,10 @@ export interface EnhancedEvent extends Event {
 
 export interface AttendedList {
   events: EnhancedEvent[];
+  /** Counted by Eventernote, but not in the list. */
   missing: number;
+  /** The events of `missing` and `unverified` that another try can still load. Eventernote does not show the others. */
+  unread?: number;
   unverified: number;
 }
 

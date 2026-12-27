@@ -14,6 +14,7 @@ const MONTHS_AT_ONCE = 4;
 export interface RegisteredList {
   events: EnhancedEvent[];
   missing: number;
+  unread: number;
 }
 
 interface CalendarMonth {
@@ -113,12 +114,15 @@ async function readMonth(month: CalendarMonth): Promise<OpenMonth> {
   }
 }
 
-async function recoverMonth({ month, found, missing }: OpenMonth): Promise<void> {
+async function recoverMonth(read: OpenMonth): Promise<void> {
+  const { month, found, missing } = read;
   const size = blockSize(month.count);
   try {
     const open = found.size ? missing : (await readBlock(monthReader(month), 0, size, month.count, found)).missing;
     await recoverRows(monthReader(month), 0, size, month.count, open, found);
+    read.error = undefined;
   } catch (error) {
+    read.error = error;
     console.error(`Could not recover every event of ${month.key}:`, error instanceof Error ? error.message : error);
   }
 }
@@ -145,7 +149,7 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
   const lists = new Map<string, RegisteredList>();
   for (const month of months) {
     const cached = cache.get<{ count: number; events: EnhancedEvent[] }>(monthKey(userId, month.key));
-    if (cached?.count === month.count) lists.set(month.key, { events: cached.events, missing: 0 });
+    if (cached?.count === month.count) lists.set(month.key, { events: cached.events, missing: 0, unread: 0 });
   }
   const keep = (month: CalendarMonth, list: RegisteredList) => {
     lists.set(month.key, list);
@@ -157,7 +161,7 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
     const full = await readFullList(userId);
     for (const month of open) {
       const events = full.get(month.key);
-      if (events?.length === month.count) keep(month, { events, missing: 0 });
+      if (events?.length === month.count) keep(month, { events, missing: 0, unread: 0 });
     }
     open = open.filter(month => !lists.has(month.key));
   }
@@ -168,11 +172,14 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
       events: read.flatMap(({ events }) => events)
         .filter(({ date }) => (!startDate || date.slice(0, 10) >= startDate) && (!endDate || date.slice(0, 10) <= endDate))
         .sort((a, b) => b.date.localeCompare(a.date)),
-      missing: read.reduce((sum, { missing }) => sum + missing, 0)
+      missing: read.reduce((sum, { missing }) => sum + missing, 0),
+      unread: read.reduce((sum, { unread }) => sum + unread, 0)
     };
   };
-  const update = ({ month, found }: OpenMonth) =>
-    keep(month, { events: [...found.values()], missing: Math.max(0, month.count - found.size) });
+  const update = ({ month, found, error }: OpenMonth) => {
+    const missing = Math.max(0, month.count - found.size);
+    keep(month, { events: [...found.values()], missing, unread: error ? missing : 0 });
+  };
 
   const incomplete: OpenMonth[] = [];
   await inParallel(open, async month => {
@@ -221,7 +228,7 @@ export async function fetchFirstList(userId: string, startDate?: string, endDate
     const answer = await answerInTime(work, 0.2);
     if (answer.done) return { ...answer.value, searching: 0 };
     const first = firstLists.get(key);
-    if (first) return { events: first.events, missing: 0, searching: first.missing };
+    if (first) return { events: first.events, missing: 0, unread: 0, searching: first.missing };
   }
 }
 

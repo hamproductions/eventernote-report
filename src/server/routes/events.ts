@@ -58,10 +58,10 @@ export const eventRoutes = new Elysia({ prefix: '/events' })
           set.status = 202;
           return { success: true, pending: true, progress: getAttendanceProgress(userId, startDate, endDate) };
         }
-        const { events, missing, unverified, searching = 0 } = answer.value;
+        const { events, missing, unread, unverified, searching = 0 } = answer.value;
         return {
           success: true,
-          data: { events, totalCount: events.length, missing, unverified, searching, cached: Boolean(cached) }
+          data: { events, totalCount: events.length, missing, unread, unverified, searching, cached: Boolean(cached) }
         };
       } catch (error) {
         reportServerError(error, 'events');

@@ -3,17 +3,22 @@ import { expect, it } from 'vitest';
 import type { AttendedList } from '~/shared/types/event';
 import { requireComplete } from '../requireComplete';
 
-const list = (missing: number, unverified: number) => ({ data: { events: [], missing, unverified } as AttendedList });
+const list = (counts: Partial<AttendedList>) => ({ data: { events: [], missing: 0, unverified: 0, unread: 0, ...counts } });
 
-it.each([[1, 0], [0, 2]])('takes a list with %i missing and %i unverified events for a failed one', async (missing, unverified) => {
+it('takes a list for a failed one while another try can load more', async () => {
   const client = new QueryClient();
-  let answer = list(missing, unverified);
+  let answer = list({ missing: 3, unread: 1 });
   const query = { queryKey: ['events', 'demo'], queryFn: async () => answer };
   const story = new QueryObserver(client, { ...query, select: requireComplete });
   const failed = await story.refetch();
   expect(failed).toMatchObject({ isError: true, isSuccess: false, error: new Error('Could not load events') });
   expect(client.getQueryData(query.queryKey)).toBe(answer);
-  answer = list(0, 0);
+  answer = list({ missing: 2 });
   expect(await story.refetch()).toMatchObject({ isError: false, isSuccess: true, data: answer });
   client.clear();
+});
+
+it.each([{ missing: 7 }, { unverified: 2 }])('opens a list with events that Eventernote does not show: %o', counts => {
+  const answer = list(counts);
+  expect(requireComplete(answer)).toBe(answer);
 });

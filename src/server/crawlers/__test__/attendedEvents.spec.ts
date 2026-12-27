@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchArtistCatalog } from '../artistCatalog';
 import { fetchAttendedList } from '../attendedEvents';
-import { readEventernote } from '../readEventernote';
+import { MissingPage, readEventernote } from '../readEventernote';
 import { fetchFirstList, fetchRegisteredEvents, fetchRegisteredList } from '../registeredEvents';
 import { fetchUserProfile } from '../userProfile';
 import { FakeEventernote, type FakeEvent } from './fakeEventernote';
@@ -117,6 +117,20 @@ describe('events that Eventernote leaves out of its lists', () => {
     expect(missing).toBe(1);
   });
 
+  it('tells events that Eventernote never shows from events that could not be read', async () => {
+    const lost = Array.from({ length: 7 }, (_, index) => index * 4 + 1);
+    const events = [...january(30), ...january(30).map(event => ({ ...event, id: event.id + 100, date: event.date.replace('-01-', '-03-') }))];
+    serve(new FakeEventernote(events, new Set(lost), new Set(lost)));
+    expect(await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31')).toMatchObject({ missing: 7, unread: 0 });
+
+    const site = new FakeEventernote(events, new Set(lost), new Set(lost));
+    vi.mocked(readEventernote).mockImplementation(async url => {
+      if (url.includes('month=3&')) throw new Error('Eventernote returned HTTP 503');
+      return site.read(url);
+    });
+    expect(await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31')).toMatchObject({ missing: 37, unread: 30 });
+  });
+
   it('finds them in artist lists', async () => {
     serve(new FakeEventernote(january(20), new Set([5, 6, 20])));
     expect((await fetchArtistCatalog('/actors/a/7')).events).toHaveLength(20);
@@ -190,10 +204,21 @@ describe('event pages', () => {
     answer(2, ...Array.from({ length: 4 }, () => new Error('HTTP 502')));
     const request = fetchAttendedList('DemoUser', '2026-01-01', '2026-12-31');
     await vi.runAllTimersAsync();
-    const { events, unverified } = await request;
+    const { events, unverified, unread } = await request;
     expect(ids(events)).toEqual([1, 2, 3]);
-    expect(unverified).toBe(1);
+    expect({ unverified, unread }).toEqual({ unverified: 1, unread: 1 });
     expect(events.find(event => event.href === '/events/2')?.detailsMissing).toBe(true);
+  });
+
+  it.each([
+    ['is gone', new MissingPage('Eventernote returned HTTP 404')],
+    ['has no date', '<div class="span8 page"><h2>Event 2</h2></div>']
+  ])('does not promise that another try helps when a page %s', async (_, page) => {
+    vi.useFakeTimers();
+    answer(2, ...Array.from({ length: 4 }, () => page));
+    const request = fetchAttendedList('DemoUser', '2026-01-01', '2026-12-31');
+    await vi.runAllTimersAsync();
+    expect(await request).toMatchObject({ unverified: 1, unread: 0 });
   });
 });
 

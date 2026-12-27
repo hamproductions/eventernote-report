@@ -14,6 +14,8 @@ interface EventDetails {
   imageUrl?: string;
 }
 
+export class BrokenPage extends Error {}
+
 export async function scrapeEventDetails(
   eventHref: string,
   refresh = false
@@ -40,7 +42,7 @@ export async function scrapeEventDetails(
     const place = placeCell?.textContent?.trim();
     const rawVenueHref = placeCell?.querySelector('a[href^="/places/"]')?.getAttribute('href')?.trim();
     const venueHref = rawVenueHref && /^\/places\/\d+$/.test(rawVenueHref) ? rawVenueHref : undefined;
-    if (!name || !date || place === undefined) throw new Error(`Incomplete event details: ${eventHref}`);
+    if (!name || !date || place === undefined) throw new BrokenPage(`Incomplete event details: ${eventHref}`);
 
     // Extract artist names using EXACT selector from reference project
     const artistElements = document.querySelectorAll(

@@ -31,11 +31,23 @@ const countryName = (code, L) => {
   try { return new Intl.DisplayNames([L], { type: 'region' }).of(code); } catch { return code; }
 };
 
-const deriveTravel = (rows, places = {}, home) => {
-  const base = locate(home);
-  if (!base || (base.country === 'JP' && !base.prefecture)) return null;
-  const locations = rows.map((e) => locate(places[e.venueId]));
-  if (locations.some((at) => !at || (at.country === base.country && base.country === 'JP' && !at.prefecture))) return null;
-  const away = locations.filter((at) => at.country !== base.country || (base.country === 'JP' && at.prefecture !== base.prefecture)).length;
-  return { away, total: rows.length, share: away / rows.length };
+const HOME_REGIONS = [
+  ['東京都', '神奈川県', '埼玉県', '千葉県', '茨城県', '栃木県', '群馬県'],
+  ['北海道'],
+  ['青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県'],
+  ['愛知県', '岐阜県', '三重県', '静岡県'],
+  ['新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県'],
+  ['大阪府', '京都府', '兵庫県', '奈良県', '滋賀県', '和歌山県'],
+  ['岡山県', '広島県', '鳥取県', '島根県', '山口県'],
+  ['香川県', '徳島県', '愛媛県', '高知県'],
+  ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県']
+];
+const regionOf = (at) => at.country !== 'JP' ? at.country : HOME_REGIONS.findIndex((names) => names.includes(at.prefecture));
+
+const deriveTravel = (rows, places = {}) => {
+  const located = rows.map((e) => ({ e, at: locate(places[e.venueId]) })).filter((x) => x.at && (x.at.country !== 'JP' || x.at.prefecture));
+  if (!located.length || located.length / rows.length < PLACE_COVERAGE) return null;
+  const regions = [...groupBy(located, (x) => regionOf(x.at)).values()].sort((a, b) => b.length - a.length);
+  const away = regions.slice(1).flat();
+  return { away: away.length, total: located.length, share: away.length / located.length, ids: away.map((x) => x.e.id) };
 };

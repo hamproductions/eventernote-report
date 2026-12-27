@@ -594,6 +594,8 @@ Every Eventernote request goes through `readEventernote` (max 4 concurrent, one 
 
 Long work answers `202` after 20 seconds (`answerInTime`), and `fetchJson` asks again, so the same crawl goes on after a lost connection. Only connection loss, proxy errors and `429` are repeated by themselves; a failed Eventernote answer shows an error with a manual retry. Totals are shown from the event list before the performers are known; anything that needs performers waits for them. Load the whole history only when the visitor reaches the section that needs it.
 
+The look of イベノまとめ is frozen: layout, colours, motion, sound and page texts stay as they are. Only the type criteria in `viewer/selected/identity.js` may change. A type is chosen by comparing each axis with the distribution of real accounts (`EVENTERS`), never by comparing raw percentages of different axes, because a usual DD score is far above a usual weekday share. 遠征 counts events outside the main region, ハシゴ counts dates with two or more venues.
+
 In production the CSS variable names are hashed: use `token.var('colors.…')`, never a handwritten `var(--colors-…)`.
 
 1. **ALWAYS use exact selectors from reference** - Don't guess or approximate

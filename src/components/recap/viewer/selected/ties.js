@@ -29,11 +29,10 @@ const syncTraitDetails = () => {
     const score = signal.score === null ? (L === 'ja' ? '未集計' : 'Unavailable') : percent(signal.score);
     const selected = signal.id === STANDOUT.id;
     const status = selected ? (L === 'ja' ? '選ばれたタイプ' : 'Selected type') : signal.id === 'selective' ? (L === 'ja' ? '他の条件に該当しない場合' : 'Fallback type') : signal.eligible ? (L === 'ja' ? '条件に該当' : 'Qualifies') : (L === 'ja' ? '条件未達' : 'Below threshold');
-    const concentration = ['single', 'dd'].includes(signal.id) ? (L === 'ja' ? ` · 集中度${percent(FACTS.type.concentration)}${signal.id === 'dd' ? '（55%未満が条件）' : ''}` : ` · Concentration ${percent(FACTS.type.concentration)}${signal.id === 'dd' ? ' (must be below 55%)' : ''}`) : '';
-    const formula = signal.id === 'ensei' && FACTS.places ? ` · 1 − exp(−(${FACTS.places.prefectures.length} − 1)/8)` : '';
+    const concentration = signal.id === 'dd' ? (L === 'ja' ? ` · 集中度${percent(FACTS.type.concentration)}（55%未満が条件）` : ` · Concentration ${percent(FACTS.type.concentration)} (must be below 55%)`) : '';
     const selection = signal.id === 'omaitsu' && signal.artist ? { title: signal[L], artist: signal.artist, status: 'attended' } : { title: signal[L], ids: recordIds(traitRecords(signal.id)) };
-    return `<li data-selected="${selected}"><div><h3><button type="button" class="trait-inspect" data-inspect="${recordPayload(selection)}">${escapeXml(signal[L])}</button></h3><strong><button type="button" class="trait-inspect" data-inspect="${recordPayload(selection)}">${score}</button></strong></div><p>${escapeXml(signal.detail(L) + concentration + formula)}</p><span>${signal.score === null ? (L === 'ja' ? '必要なデータが不足しています' : 'Required data is unavailable') : status}</span></li>`;
+    return `<li data-selected="${selected}"><div><h3><button type="button" class="trait-inspect" data-inspect="${recordPayload(selection)}">${escapeXml(signal[L])}</button></h3><strong><button type="button" class="trait-inspect" data-inspect="${recordPayload(selection)}">${score}</button></strong></div><p>${escapeXml(signal.detail(L) + concentration)}</p><span>${signal.score === null ? (L === 'ja' ? '必要なデータが不足しています' : 'Required data is unavailable') : status}</span></li>`;
   }).join('');
   if (details.querySelector('ul').innerHTML !== content) details.querySelector('ul').innerHTML = content;
-  details.querySelector('p').textContent = L === 'ja' ? '各指標を0〜100%に換算。条件を満たした中で最も高いタイプを選びます。全ユーザー内の順位ではありません。' : 'Signals normalized to 0–100%. The strongest qualifying signal wins. These are not percentiles among users.';
+  details.querySelector('p').textContent = L === 'ja' ? '各指標を、ほかの325アカウントと比べた位置（100%が最も高い）に換算。条件を満たした中で、いちばん際立つタイプを選びます。' : 'Each signal shows where you stand among 325 other accounts (100% is the highest). The qualifying type that stands out most wins.';
 };

@@ -1,6 +1,6 @@
 const refreshPlaces = () => {
   FACTS.places = derivePlaces(GEO_ROWS, LOG.places);
-  FACTS.travel = deriveTravel(GEO_ROWS, LOG.places, LOG.home);
+  FACTS.travel = deriveTravel(GEO_ROWS, LOG.places);
   const option = placeOption();
   if (option) {
     STYLES.places = option;

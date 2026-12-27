@@ -105,10 +105,10 @@ const openInspection = async (selection, trigger) => {
 const traitRecords = id => {
   if (id === 'shafu') return GEO_ROWS.filter(row => isWorkday(row.date));
   if (id === 'hashigo') {
-    const days = groupBy(GEO_ROWS, row => row.date);
-    return GEO_ROWS.filter(row => days.get(row.date).length > 1);
+    const days = groupBy(GEO_ROWS.filter(row => row.venueId), row => row.date);
+    return GEO_ROWS.filter(row => new Set(days.get(row.date)?.map(item => item.venueId)).size > 1);
   }
-  if (id === 'ensei') return GEO_ROWS.filter(row => locate(LOG.places?.[row.venueId]));
+  if (id === 'ensei') return GEO_ROWS.filter(row => FACTS.travel?.ids.includes(row.id));
   if (id === 'omaitsu') {
     const artist = eventerSignals(state.attendance).find(signal => signal.id === id)?.artist;
     return artist ? selectionRows({ artist, status: 'attended' }) : [];

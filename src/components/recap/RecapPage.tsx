@@ -12,13 +12,66 @@ import { parseUserInput } from '~/shared/utils/parseUserInput';
 import { fetchJson } from '~/shared/utils/fetchJson';
 import { captureRecapPage } from './captureRecapPage';
 import { RecapLoading } from './RecapLoading';
-import { COPY, RECAP_YEAR } from './recapCopy';
 import { useLocale } from '~/contexts/LocaleContext';
 import './recap.css';
 
+const RECAP_YEAR = 2026;
 const EMPTY_EVENTS: RecapViewerEvent[] = [];
 const EMPTY_IDS: string[] = [];
-type Locale = keyof typeof COPY;
+type Locale = 'ja' | 'en';
+
+const COPY = {
+  ja: {
+    brand: 'イベノまとめ',
+    title: `イベノまとめ ${RECAP_YEAR}`,
+    subtitle: 'EventernoteのユーザーIDを入力して、今年の現場ログを振り返る。',
+    placeholder: 'Eventernote ID',
+    inputLabel: 'Eventernote ユーザーID',
+    themeLabel: 'テーマカラー',
+    cta: 'まとめを見る',
+    langSwitch: 'EN',
+    langAria: 'Switch to English',
+    dashboard: '他の統計を見る',
+    switchUser: 'IDを変更',
+    loading: (id: string) => `${id} の${RECAP_YEAR}年ログを読み込み中…`,
+    loadingPrev: '前年との比較を読み込み中…',
+    retry: '再試行',
+    favoritesUnavailable: 'お気に入りを読み込めませんでした。',
+    placesUnavailable: '一部の開催地を読み込めませんでした。',
+    prevUnavailable: '前年との比較を読み込めませんでした。',
+    prevRetry: '比較を再試行',
+    ytd: (cutoff: string, future: number) =>
+      `${RECAP_YEAR}年 ${cutoff} まで（JST）${future > 0 ? ` · 今後の予定 ${future}件は除外` : ''}`,
+    empty: (id: string) => `${id} の${RECAP_YEAR}年イベントはまだありません。`,
+    futureNote: (n: number) => `今後の予定 ${n}件は開催日を過ぎてから集計されます。`,
+    iframeTitle: `イベノまとめ ${RECAP_YEAR}`
+  },
+  en: {
+    brand: 'イベノまとめ',
+    title: `イベノまとめ ${RECAP_YEAR}`,
+    subtitle: 'Enter your Eventernote user ID to look back on your year of events.',
+    placeholder: 'Eventernote ID',
+    inputLabel: 'Eventernote user ID',
+    themeLabel: 'Theme color',
+    cta: 'View イベノまとめ',
+    langSwitch: '日本語',
+    langAria: '日本語に切り替える',
+    dashboard: 'View other stats',
+    switchUser: 'Switch ID',
+    loading: (id: string) => `Loading ${id} (${RECAP_YEAR})…`,
+    loadingPrev: 'Loading last year’s comparison…',
+    retry: 'Retry',
+    favoritesUnavailable: 'Could not load your favorites.',
+    placesUnavailable: 'Some event locations could not be loaded.',
+    prevUnavailable: 'Last year’s comparison is unavailable.',
+    prevRetry: 'Retry comparison',
+    ytd: (cutoff: string, future: number) =>
+      `${RECAP_YEAR} YTD through ${cutoff} (JST)${future > 0 ? ` · ${future} upcoming excluded` : ''}`,
+    empty: (id: string) => `No ${RECAP_YEAR} events yet for ${id}.`,
+    futureNote: (n: number) => `${n} upcoming ${RECAP_YEAR} registrations are excluded until their date passes.`,
+    iframeTitle: `イベノまとめ ${RECAP_YEAR}`
+  }
+} as const;
 
 export function RecapPage() {
   const { userId, setUserId } = useReport();
@@ -27,7 +80,6 @@ export function RecapPage() {
   const [entered, setEntered] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [theme, setTheme] = useState<string>(DEFAULT_PALETTE_ID);
-  const [acceptedFor, setAcceptedFor] = useState<string | null>(null);
   const [viewerReady, setViewerReady] = useState(false);
   const [viewerLoaded, setViewerLoaded] = useState(false);
   const [exclusions, setExclusions] = useState<Record<string, string[]>>({});
@@ -72,7 +124,7 @@ export function RecapPage() {
   const activeUserId = entered ? userId?.trim() || null : null;
   const activePalette = useMemo(() => RECAP_PALETTES.find((p) => p.id === theme) ?? RECAP_PALETTES[0], [theme]);
   const t = COPY[locale];
-  const { events, loaded, incomplete, isFetching, error, retry, progress } = useAttendedEvents(
+  const { events, loaded, error, retry, progress } = useAttendedEvents(
     activeUserId,
     range,
     { includeProfile: false, cutoffDate: range.end }
@@ -94,10 +146,7 @@ export function RecapPage() {
     [activeUserId, events, favoriteNames, favoritesOnly, previous.loaded, previous.events, excludedIds]
   );
 
-  const unread = incomplete + previous.incomplete;
-  const rereading = isFetching || previous.isFetching;
-  const askFirst = loaded && unread > 0 && acceptedFor !== activeUserId;
-  const viewing = Boolean(!askFirst && loaded && !loading && !error && !favorites.isError && normalized?.elapsedCount);
+  const viewing = Boolean(loaded && !loading && !error && !favorites.isError && normalized?.elapsedCount);
   const attendance = useRecapArtistAttendance(
     activeUserId,
     favoriteList,
@@ -383,7 +432,7 @@ export function RecapPage() {
 
       {(error || favorites.isError) && (
         <section style={{ maxWidth: '420px', textAlign: 'center', padding: '32px 16px' }} role="alert">
-          <p style={{ margin: '0 0 12px', color: '#EFEFF4' }}>{error ? (error.message.includes('HTTP 404') ? t.unknownUser(activeUserId) : t.eventsUnavailable) : t.favoritesUnavailable}</p>
+          <p style={{ margin: '0 0 12px', color: '#EFEFF4' }}>{error ? String(error) : t.favoritesUnavailable}</p>
           <button
             type="button"
             onClick={() => error ? retry() : favorites.refetch()}
@@ -394,21 +443,7 @@ export function RecapPage() {
         </section>
       )}
 
-      {askFirst && !loading && !error && !favorites.isError && (
-        <section style={{ maxWidth: '420px', textAlign: 'center', padding: '32px 16px' }} role="alert">
-          <p style={{ margin: '0 0 16px', color: '#EFEFF4', lineHeight: 1.6 }}>{t.incomplete(unread)}</p>
-          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button type="button" disabled={rereading} onClick={() => { if (incomplete) retry(); if (previous.incomplete) previous.retry(); }} style={{ background: activePalette.blue, color: '#FFFFFF', border: 0, borderRadius: '6px', padding: '8px 16px', minHeight: '44px', fontWeight: 700, fontSize: '16px', cursor: 'pointer', opacity: rereading ? 0.6 : 1 }}>
-              {rereading ? t.retrying : t.retry}
-            </button>
-            <button type="button" onClick={() => setAcceptedFor(activeUserId)} style={{ background: 'transparent', color: '#EFEFF4', border: '1px solid #666666', borderRadius: '6px', padding: '8px 16px', minHeight: '44px', fontWeight: 700, fontSize: '16px', cursor: 'pointer' }}>
-              {t.showAnyway}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {!askFirst && loaded && !loading && !error && !favorites.isError && normalized && (
+      {loaded && !loading && !error && !favorites.isError && normalized && (
         <>
           {!viewing && !venues.loading && venues.failed > 0 && (
             <p className="recap-period" role="status" style={{ margin: 0, fontSize: '12px' }}>

@@ -295,7 +295,7 @@ const deriveFacts = (log) => {
   records.style = ids(rows);
 
   facts.places = derivePlaces(rows, log.places);
-  facts.travel = deriveTravel(rows, log.places, log.home);
+  facts.travel = deriveTravel(rows, log.places);
   if (facts.places) records.places = facts.places.ids;
 
   facts.moments = spaced(rows, 11).map((e) => ({ id: e.id, title: e.title, date: e.date, venue: e.venue, performers: e.actors.map((a) => a.name) }));

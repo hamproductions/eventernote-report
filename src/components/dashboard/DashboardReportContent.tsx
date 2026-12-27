@@ -196,7 +196,9 @@ export function DashboardReportContent({
             <ReportSection id="overview" title={t("Overview", "概要")} description={t("Totals, habits and highlights for the selected range", "選択した期間の合計、参加傾向、主な記録を表示します。") }>
               <Grid gridTemplateColumns={{ base: '1fr', lg: performersFailed ? '1fr' : '2fr 3fr' }} gap="6" alignItems="stretch">
                 {withPerformers && chartAnalytics && (
-                  <Suspense fallback={<Box minH="640px" />}><RadarChart radarStats={chartAnalytics.radarStats} /></Suspense>
+                  <Box order={{ base: 1, lg: 0 }} display="grid">
+                    <Suspense fallback={<Box minH="640px" />}><RadarChart radarStats={chartAnalytics.radarStats} /></Suspense>
+                  </Box>
                 )}
                 {performersPending && (
                   <Card.Root display={{ base: 'none', lg: 'flex' }} minH="640px" alignItems="center" justifyContent="center">

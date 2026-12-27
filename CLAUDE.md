@@ -584,7 +584,17 @@ export async function fetchAttendedEvents(
 
 ## CRITICAL RULES
 
-Attendance crawling must reconcile calendar month row counts with source registrations, then deduplicate by event ID. Source registration totals include duplicates and upcoming events. Global lists can omit IDs; use the complete calendar month partitions. Read names, venues, and performers from each event detail page because list associations can be incorrect or stale. Verify named artists by actor ID and catalog event intersection. Compare inclusive local calendar dates for attendance filters and denominators. Artist appearance sums are not unique event totals. Incomplete source partitions must raise an error. Every Eventernote request goes through `readEventernote` (max 4 concurrent, one start per 125 ms, identifying User-Agent); never call `fetch` on Eventernote directly. Registration counts come from the list row `div.note_count p`, not detail pages. Detail pages stay the source for performers (list rows mislabel about 5% of events); cache past-event details for 30 days so revisits cost only the month list pages plus new events. API queries do not auto-retry; show the error with a manual retry.
+Attendance crawling must reconcile calendar month counts with source registrations. The calendar count is the true number of different events: a list page that shows an event twice has left out others. Eventernote drops events missing from its own store from every list page and repeats the last rows to fill the page, so the row count still matches; a page that holds only the dropped event does return it. `crawlers/completeList.ts` recovers them by splitting the page. Never deduplicate a list without comparing it with the count, and never trust `?limit=10000` alone.
+
+Read names, venues, and performers from each event detail page because list associations can be incorrect or stale (about 5% of rows). Verify named artists by actor ID and catalog event intersection. Compare inclusive Japan calendar dates for attendance filters and denominators. Artist appearance sums are not unique event totals.
+
+A report never fails because one page fails. What could not be read is counted (`missing` events, `unverified` performers, `failedArtists`), shown on the page with a retry, and cached for two minutes at most. An empty month page or a calendar that does not add up still raises an error.
+
+Every Eventernote request goes through `readEventernote` (max 4 concurrent, one start per 125 ms, identifying User-Agent, retries, a pause when Eventernote is down); never call `fetch` on Eventernote directly. Registration counts come from the list row `div.note_count p`, not detail pages. Past-event details are cached for 30 days, complete months for 7 days as long as the calendar count stays the same.
+
+Long work answers `202` after 20 seconds (`answerInTime`), and `fetchJson` asks again, so the same crawl goes on after a lost connection. Only connection loss, proxy errors and `429` are repeated by themselves; a failed Eventernote answer shows an error with a manual retry. Totals are shown from the event list before the performers are known; anything that needs performers waits for them. Load the whole history only when the visitor reaches the section that needs it.
+
+In production the CSS variable names are hashed: use `token.var('colors.…')`, never a handwritten `var(--colors-…)`.
 
 1. **ALWAYS use exact selectors from reference** - Don't guess or approximate
 2. **Follow import order exactly** - Order matters for consistency

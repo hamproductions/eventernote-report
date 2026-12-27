@@ -16,7 +16,7 @@ import { formatDate, todayInJapan } from '~/shared/utils/dateUtils';
 import { formatDashboardDate, formatDashboardNumber } from '~/components/dashboard/formatting';
 import { useOpened } from '~/hooks/useOpened';
 import { useReportData } from '~/hooks/useReportData';
-import { parseUserInput } from '~/shared/utils/parseUserInput';
+import { isUserId, parseUserInput } from '~/shared/utils/parseUserInput';
 import type { PeopleTab } from '~/components/dashboard/PeopleDrawer';
 import type { PosterData } from '~/components/share/SharePoster';
 
@@ -50,6 +50,9 @@ export default function Page() {
   const { userId, setUserId, dateRange, setDateRange, recentUsers, rememberUser, forgetUser } = useReport();
   const { colorMode, setColorMode } = useColorMode();
   const [inputValue, setInputValue] = useState(userId || '');
+  const [inputInvalid, setInputInvalid] = useState(false);
+  const knownId = userId && isUserId(userId) ? userId : null;
+  useEffect(() => { if (userId && !knownId) setInputValue(userId); }, [userId, knownId]);
   const [artistsViewLimit, setArtistsViewLimit] = useState<number>(10);
   const [venuesViewLimit, setVenuesViewLimit] = useState<number>(10);
   const [filterByFavorites, setFilterByFavorites] = useState(false);
@@ -91,7 +94,7 @@ export default function Page() {
     favoriteArtistsData, favoritesFailed, loadingProgress,
     userProfileData, isProfileLoading, isProfileFetching, profileError, retryProfile,
     refresh, refreshing
-  } = useReportData(userId, dateRangeKey, view === 'report');
+  } = useReportData(knownId, dateRangeKey, view === 'report');
 
   const listLoaded = !!eventsData;
   useEffect(() => { if (listLoaded) fetchPartsEarly(); }, [listLoaded]);
@@ -122,7 +125,9 @@ export default function Page() {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    setUserId(parseUserInput(inputValue));
+    const id = parseUserInput(inputValue);
+    setInputInvalid(!isUserId(id));
+    if (isUserId(id)) setUserId(id);
   };
 
   const cycleArtistsView = (total: number) => {
@@ -281,12 +286,13 @@ export default function Page() {
     window.scrollTo({ top: 0 });
   };
 
-  if (!userId) {
+  if (!knownId || !userId) {
     return (
       <DashboardUserEntry
         inputValue={inputValue}
+        invalid={inputInvalid || !!userId}
         recentUsers={recentUsers}
-        onInputValueChange={setInputValue}
+        onInputValueChange={value => { setInputValue(value); setInputInvalid(false); }}
         onSelectUser={setUserId}
         onSubmit={handleSubmit}
       />

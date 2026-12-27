@@ -122,6 +122,16 @@ describe('events that Eventernote leaves out of its lists', () => {
     expect((await fetchArtistCatalog('/actors/a/7')).events).toHaveLength(20);
   });
 
+  it('knows an artist who has no event yet', async () => {
+    vi.mocked(readEventernote).mockResolvedValue('<div class="span8 page"><h2>Artist 9のイベント・ライブ情報一覧</h2><p>イベント情報はありません。</p></div>');
+    expect(await fetchArtistCatalog('/actors/a/9', '2026-01-01', '2026-12-31')).toEqual({ name: 'Artist 9', events: [] });
+  });
+
+  it('does not take a broken artist page for an artist without events', async () => {
+    vi.mocked(readEventernote).mockResolvedValue('<div class="span8 page"><h2>Artist 9のイベント・ライブ情報一覧</h2></div>');
+    await expect(fetchArtistCatalog('/actors/a/9')).rejects.toThrow('Artist catalog not found');
+  });
+
   it('refuses an artist total that would be too low', async () => {
     serve(new FakeEventernote([...january(10), { id: 50, date: '2025-05-05', artists: [7] }], new Set([5]), new Set([5])));
     await expect(fetchArtistCatalog('/actors/a/7', '2026-01-01', '2026-12-31')).rejects.toThrow('Artist catalog is incomplete');

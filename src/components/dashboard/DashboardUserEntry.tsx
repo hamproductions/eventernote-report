@@ -10,6 +10,7 @@ import type { RecentUser } from '~/contexts/ReportContext';
 
 interface DashboardUserEntryProps {
   inputValue: string;
+  invalid: boolean;
   recentUsers: RecentUser[];
   onInputValueChange: (value: string) => void;
   onSelectUser: (id: string) => void;
@@ -18,6 +19,7 @@ interface DashboardUserEntryProps {
 
 export function DashboardUserEntry({
   inputValue,
+  invalid,
   recentUsers,
   onInputValueChange,
   onSelectUser,
@@ -68,6 +70,8 @@ export function DashboardUserEntry({
                     autoCapitalize="none"
                     spellCheck={false}
                     type="text"
+                    aria-invalid={invalid}
+                    aria-describedby={invalid ? "user-id-error" : undefined}
                     value={inputValue}
                     onChange={(event) => onInputValueChange(event.target.value)}
                     placeholder={t("HamP_punipuni or eventernote.com/users/HamP_punipuni", "HamP_punipuni または eventernote.com/users/HamP_punipuni")}
@@ -96,6 +100,11 @@ export function DashboardUserEntry({
                       }
                     })}
                   />
+                  {invalid && (
+                    <Text id="user-id-error" size="sm" color="fg.error" role="alert">
+                      {t("That looks like a display name. Enter the ID from your profile URL, in Latin letters and numbers.", "表示名のようです。プロフィールURLにある半角英数字のIDを入力してください。")}
+                    </Text>
+                  )}
                   <Text size="xs" color="fg.muted">
                     {t("The ID is the last part of your profile URL:", "プロフィールURLの末尾がユーザーIDです:")} eventernote.com/users/<b>ID</b>
                   </Text>

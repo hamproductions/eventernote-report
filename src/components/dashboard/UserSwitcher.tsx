@@ -8,7 +8,7 @@ import { IconButton } from "~/components/ui/icon-button";
 import { Popover } from "~/components/ui/popover";
 import { Text } from "~/components/ui/text";
 import type { RecentUser } from "~/contexts/ReportContext";
-import { parseUserInput } from "~/shared/utils/parseUserInput";
+import { isUserId, parseUserInput } from "~/shared/utils/parseUserInput";
 import { useLocale } from "~/contexts/LocaleContext";
 
 export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }: {
@@ -21,6 +21,7 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [invalid, setInvalid] = useState(false);
 
   const select = (id: string) => {
     setOpen(false);
@@ -92,7 +93,8 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
                 onSubmit={(e) => {
                   e.preventDefault();
                   const id = parseUserInput(input);
-                  if (id) select(id);
+                  if (isUserId(id)) select(id);
+                  else setInvalid(true);
                 }}
                 className={css({ borderTopWidth: recentUsers.length ? "1px" : "0", borderColor: "border.subtle", pt: "2", mt: "1" })}
               >
@@ -103,11 +105,13 @@ export function UserSwitcher({ userId, label, recentUsers, onSelect, onForget }:
                     value={input}
                     autoCapitalize="none"
                     spellCheck={false}
-                    onChange={(e) => setInput(e.target.value)}
+                    aria-invalid={invalid}
+                    onChange={(e) => { setInput(e.target.value); setInvalid(false); }}
                     className={css({ flex: "1", minW: "0", h: { base: "11", md: "9" }, px: "3", borderWidth: "1px", borderColor: "border.control", borderRadius: "md", bg: "bg.default", color: "fg.default", fontSize: "sm" })}
                   />
                   <Button type="submit" size="sm" disabled={!input.trim()}>{t("Open", "開く")}</Button>
                 </HStack>
+                {invalid && <Text size="xs" color="fg.error" role="alert" mt="1.5">{t("Enter the ID, not the display name.", "表示名ではなくIDを入力してください。")}</Text>}
               </form>
             </VStack>
           </Popover.Content>

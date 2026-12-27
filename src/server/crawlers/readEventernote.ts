@@ -20,6 +20,8 @@ let running = new AbortController();
 
 class NotRetryable extends Error {}
 
+export class MissingPage extends NotRetryable {}
+
 const pauseError = () => new NotRetryable('Eventernote is not answering right now; retry later');
 
 async function pace() {
@@ -115,6 +117,7 @@ async function read(url: string, priority: number): Promise<string> {
       return body;
     }
     const message = `Eventernote returned HTTP ${response.status}`;
+    if (response.status === 404) throw new MissingPage(message);
     if (response.status !== 429 && response.status < 500) throw new NotRetryable(message);
     noteFailure(response.status === 429);
     throw new Error(message);

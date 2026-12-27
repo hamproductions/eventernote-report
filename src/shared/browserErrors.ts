@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/browser';
-import { sanitizeErrorEvent } from './errorReporting';
+import { isOwnError, sanitizeErrorEvent } from './errorReporting';
 
 let initialized = false;
 
@@ -16,7 +16,7 @@ export function initializeBrowserErrors() {
     sendDefaultPii: false,
     defaultIntegrations: false,
     integrations: [Sentry.globalHandlersIntegration(), Sentry.browserApiErrorsIntegration(), Sentry.dedupeIntegration()],
-    beforeSend: sanitizeErrorEvent
+    beforeSend: event => isOwnError(event) ? sanitizeErrorEvent(event) : null
   });
 
   window.addEventListener('message', event => {

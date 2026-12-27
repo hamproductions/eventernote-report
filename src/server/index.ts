@@ -88,7 +88,7 @@ app
 
   // Vike SSR handler - must be last
   .get('/*', async ({ request }) => {
-    if (/\.\w+$/.test(new URL(request.url).pathname)) return new Response('Not found', { status: 404 });
+    if (/^\/(@|__vite)|\.\w+$/.test(new URL(request.url).pathname)) return new Response('Not found', { status: 404 });
     const pageContextInit = { urlOriginal: request.url };
     const pageContext = await renderPage(pageContextInit);
     const { httpResponse } = pageContext;

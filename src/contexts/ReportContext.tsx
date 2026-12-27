@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { todayInJapan } from '../shared/utils/dateUtils';
+import { isUserId, parseUserInput } from '../shared/utils/parseUserInput';
 
 interface DateRange {
   startDate: Date | null;
@@ -55,7 +56,7 @@ export function ReportProvider({ children }: { children: ReactNode }) {
     setRecentUsers(readRecentUsers());
     // Check URL query parameter first
     const urlParams = new URLSearchParams(window.location.search);
-    const userParam = urlParams.get('user');
+    const userParam = parseUserInput(urlParams.get('user') ?? '');
 
     if (userParam) {
       setUserId(userParam);
@@ -63,11 +64,11 @@ export function ReportProvider({ children }: { children: ReactNode }) {
     } else {
       // Fall back to localStorage
       const saved = localStorage.getItem('eventernote-user-id');
-      if (saved) setUserId(saved);
+      if (saved && isUserId(saved)) setUserId(saved);
     }
 
     const handlePopState = () => {
-      setUserId(new URLSearchParams(window.location.search).get('user'));
+      setUserId(parseUserInput(new URLSearchParams(window.location.search).get('user') ?? '') || null);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);

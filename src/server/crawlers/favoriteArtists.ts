@@ -1,5 +1,5 @@
 import { parseHTML } from 'linkedom';
-import { readEventernote } from './readEventernote';
+import { MissingPage, readEventernote } from './readEventernote';
 
 export interface FavoriteArtist {
   name: string;
@@ -48,6 +48,7 @@ export async function fetchFavoriteArtists(
     return artists;
 
   } catch (error) {
+    if (error instanceof MissingPage) throw error;
     console.error('❌ Error fetching favorite artists:', error);
     throw new Error(
       error instanceof Error

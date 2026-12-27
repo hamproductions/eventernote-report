@@ -17,6 +17,15 @@ const cleanFramePath = (value: string) => /^(?:\/|[A-Za-z]:[\\/]|file:)/i.test(v
   ? `[local]/${value.split(/[\\/]/).at(-1)?.replace(/[?#].*/, '')}`
   : cleanText(value);
 
+/** App browsers, extensions and robots add scripts to the page whose errors nobody here can fix. */
+export function isOwnError(event: ErrorEvent): boolean {
+  const values = event.exception?.values ?? [];
+  if (values.some(({ value }) => value && /^Script error\.?$/.test(value))) return false;
+  const frames = values.flatMap(({ stacktrace }) => stacktrace?.frames ?? []);
+  if (frames.length) return frames.some(({ filename }) => /\/assets\/|\/recap-viewer\.html/.test(filename ?? ''));
+  return Boolean(event.message || values.some(({ value }) => value));
+}
+
 export function sanitizeErrorEvent(event: ErrorEvent): ErrorEvent {
   return {
     ...event,

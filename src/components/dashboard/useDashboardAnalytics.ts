@@ -3,6 +3,7 @@ import { calculateComprehensiveAnalytics, calculateChartAnalytics } from '../../
 import type { EnhancedEvent, DateRange } from '~/shared/types/event';
 import type { RecentUser } from '~/contexts/ReportContext';
 import { formatDate, getTodayJstIso } from '~/shared/utils/dateUtils';
+import { countArtistEvents } from './artistTotals';
 
 export interface DashboardEventsResponse {
   success: boolean;
@@ -191,21 +192,11 @@ export function useDashboardAnalytics({
 
   const filteredArtistTotals = useMemo(() => {
     if (!userProfileData?.data?.artistAttendance) return undefined;
-    const totals = new Map<string, number>();
     const startStr = dateRange.startDate ? formatDate(dateRange.startDate) : undefined;
     const today = getTodayJstIso();
     const endStr = dateRange.endDate ? [formatDate(dateRange.endDate), today].sort()[0] : today;
-    for (const artist of userProfileData.data.artistAttendance) {
-      if (!artist.eventDates?.length) continue;
-      const count = artist.eventDates.filter(d => {
-        if (startStr && d < startStr) return false;
-        if (endStr && d > endStr) return false;
-        return true;
-      }).length;
-      totals.set(artist.name, count);
-    }
-    return totals;
-  }, [userProfileData, dateRange]);
+    return countArtistEvents(userProfileData.data.artistAttendance, filteredFavoriteArtistCounts, startStr, endStr);
+  }, [userProfileData, filteredFavoriteArtistCounts, dateRange]);
 
   const favoriteAttendanceData = useMemo(() => {
     if (!filteredFavoriteArtistCounts || !filteredArtistTotals || !userProfileData?.data?.artistAttendance) return [];

@@ -8,8 +8,8 @@ const locate = (place) => {
   const country = String(place.country || (prefecture ? 'JP' : '')).toUpperCase();
   if (!/^[A-Z]{2}$/.test(country)) return null;
   const rest = prefecture && address.startsWith(prefecture) ? address.slice(prefecture.length).trim() : '';
-  const named = /^(?:四日市市|廿日市市|市川市|市原市|野々市市|大町市|十日町市|町田市|東村山市|武蔵村山市|羽村市|村上市|村山市|田村市|大村市)/.exec(rest)?.[0];
-  const city = place.city || named || /^[^\d０-９]{1,8}?郡[^\d０-９]{1,7}?[町村]/.exec(rest)?.[0] || /^[^\d０-９\s]{1,7}?[市区]/.exec(rest)?.[0] || /^[^\d０-９\s]{1,7}?[町村]/.exec(rest)?.[0] || '';
+  const named = /^(?:四日市市|廿日市市|市川市|市原市|野々市市|大町市|十日町市|町田市|東村山市|武蔵村山市|羽村市|村上市|村山市|田村市|大村市|大和郡山市|蒲郡市|小郡市)/.exec(rest)?.[0];
+  const city = place.city || named || /^(?:[^\d０-９市]{1,8}?|[^\d０-９市]{1,6}市)郡[^\d０-９]{1,7}?[町村]/.exec(rest)?.[0] || /^[^\d０-９\s]{1,7}?[市区]/.exec(rest)?.[0] || /^[^\d０-９\s]{1,7}?[町村]/.exec(rest)?.[0] || '';
   return { country, prefecture: country === 'JP' ? prefecture : '', city };
 };
 

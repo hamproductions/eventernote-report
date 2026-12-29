@@ -1,14 +1,17 @@
 import { fetchRegisteredList, registeredLoadedAt } from '../crawlers/registeredEvents';
 import { cache } from './cache';
 import type { ScheduleSnapshot } from '../../shared/types/schedule';
+import { getTodayJstIso } from '../../shared/utils/dateUtils';
 
 const pending = new Map<string, Promise<ScheduleSnapshot>>();
 
 export function scheduleMonthRange(month: string, now = new Date()) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Choose a valid calendar month');
   const [year, number] = month.split('-').map(Number);
-  const offset = (year - now.getFullYear()) * 12 + number - 1 - now.getMonth();
-  if (offset < 0 || offset > 12) throw new Error('Choose this month or one of the next 12 months');
+  const [thisYear, thisMonth] = getTodayJstIso(now).split('-').map(Number);
+  const offset = (year - thisYear) * 12 + number - thisMonth;
+  // A page that was opened before the turn of the month still asks for the one before.
+  if (offset < -1 || offset > 12) throw new Error('Choose this month or one of the next 12 months');
   return {
     startDate: `${month}-01`,
     endDate: `${month}-${new Date(year, number, 0).getDate()}`

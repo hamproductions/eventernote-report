@@ -6,7 +6,7 @@ import { Button } from '~/components/ui/button';
 import { Heading } from '~/components/ui/heading';
 import { Text } from '~/components/ui/text';
 import { fetchJson } from '~/shared/utils/fetchJson';
-import { formatDate } from '~/shared/utils/dateUtils';
+import { formatDate, getTodayJstIso } from '~/shared/utils/dateUtils';
 import { parseUserInput } from '~/shared/utils/parseUserInput';
 import type { Event } from '~/shared/types/event';
 import type { ScheduleResponse } from '~/shared/types/schedule';
@@ -26,7 +26,7 @@ const control = css({ minW: '0', minH: '11', px: '3', borderWidth: '1px', border
 
 export function UpcomingSchedule({ userId, recentUsers }: UpcomingScheduleProps) {
   const { t, localeTag } = useLocale();
-  const today = formatDate(new Date());
+  const today = getTodayJstIso();
   const currentMonth = today.slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
   const [selected, setSelected] = useState<string[]>([]);
@@ -40,7 +40,7 @@ export function UpcomingSchedule({ userId, recentUsers }: UpcomingScheduleProps)
   const [sharedOnly, setSharedOnly] = useState(false);
   const [year, monthNumber] = month.split('-').map(Number);
   const monthLabel = new Date(year, monthNumber - 1, 1).toLocaleDateString(localeTag, { month: 'long', year: 'numeric' });
-  const maxMonth = formatDate(new Date(new Date().getFullYear(), new Date().getMonth() + 12, 1)).slice(0, 7);
+  const maxMonth = formatDate(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + 11, 1)).slice(0, 7);
   const users = [userId, ...selected];
   const schedules = useQueries({
     queries: users.map(id => ({

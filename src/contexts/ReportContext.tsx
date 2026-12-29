@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { todayInJapan } from '../shared/utils/dateUtils';
-import { isUserId, parseUserInput } from '../shared/utils/parseUserInput';
+import { parseUserInput } from '../shared/utils/parseUserInput';
+import { readRememberedUser, rememberUserId } from '../shared/utils/rememberedUser';
 
 interface DateRange {
   startDate: Date | null;
@@ -60,11 +61,10 @@ export function ReportProvider({ children }: { children: ReactNode }) {
 
     if (userParam) {
       setUserId(userParam);
-      localStorage.setItem('eventernote-user-id', userParam);
+      rememberUserId(userParam);
     } else {
       // Fall back to localStorage
-      const saved = localStorage.getItem('eventernote-user-id');
-      if (saved && isUserId(saved)) setUserId(saved);
+      setUserId(readRememberedUser());
     }
 
     const handlePopState = () => {
@@ -83,10 +83,8 @@ export function ReportProvider({ children }: { children: ReactNode }) {
       url.hash = '';
       window.history.pushState(null, '', url);
     }
-    if (id) {
-      localStorage.setItem('eventernote-user-id', id);
-    } else {
-      localStorage.removeItem('eventernote-user-id');
+    rememberUserId(id);
+    if (!id) {
       setDateRange({
         startDate: new Date(todayInJapan().getFullYear(), 0, 1),
         endDate: todayInJapan()

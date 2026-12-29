@@ -385,25 +385,28 @@ export function calculateMultiEventDayStats(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const toDayNumber = (day: string) => Date.parse(day) / DAY_MS;
+const dayBefore = (day: string) => new Date(Date.parse(day) - DAY_MS).toISOString().slice(0, 10);
 const DAYS_FROM_MONDAY_TO_EPOCH = 3;
 const toWeekNumber = (day: string) =>
   Math.floor((toDayNumber(day) + DAYS_FROM_MONDAY_TO_EPOCH) / 7);
 
 export function calculateStreaks(
   events: EnhancedEvent[],
-  today = getTodayJstIso()
+  today = getTodayJstIso(),
+  rangeStart?: string
 ): StreakStats {
   const days = [...new Set(events.map((event) => event.date.slice(0, 10)))].sort();
   return {
-    daily: findStreaks(days, today, toDayNumber),
-    weekly: findStreaks(days, today, toWeekNumber)
+    daily: findStreaks(days, today, toDayNumber, rangeStart),
+    weekly: findStreaks(days, today, toWeekNumber, rangeStart)
   };
 }
 
 function findStreaks(
   days: string[],
   today: string,
-  toPeriod: (day: string) => number
+  toPeriod: (day: string) => number,
+  rangeStart?: string
 ): StreakStats["daily"] {
   const runs: { length: number; start: string; end: string; period: number }[] = [];
   for (const day of days) {
@@ -432,7 +435,10 @@ function findStreaks(
     currentStreakEndDate: current?.end ?? null,
     longestStreakStartDate: longest?.start ?? null,
     longestStreakEndDate: longest?.end ?? null,
-    isActive: Boolean(current)
+    isActive: Boolean(current),
+    mayStartEarlier: Boolean(
+      current && rangeStart && toPeriod(dayBefore(rangeStart)) >= toPeriod(current.start) - 1
+    )
   };
 }
 
@@ -489,7 +495,8 @@ export function calculateTopLists(events: EnhancedEvent[]): TopLists {
 // ============================================================================
 
 export function calculateComprehensiveAnalytics(
-  events: EnhancedEvent[]
+  events: EnhancedEvent[],
+  rangeStart?: string
 ): ComprehensiveAnalytics {
   if (events.length === 0) {
     return {
@@ -524,7 +531,7 @@ export function calculateComprehensiveAnalytics(
     basic: calculateBasicStats(events),
     temporal: calculateTemporalStats(events),
     activity: calculateActivityStats(events),
-    streaks: calculateStreaks(events),
+    streaks: calculateStreaks(events, undefined, rangeStart),
     topLists: calculateTopLists(events),
     artistMap,
     venueMap

@@ -105,7 +105,7 @@ export function useDashboardAnalytics({
   const analytics = useMemo(() => {
     if (!chartFilteredEvents.length) return null;
 
-    const comprehensiveAnalytics = calculateComprehensiveAnalytics(chartFilteredEvents);
+    const comprehensiveAnalytics = calculateComprehensiveAnalytics(chartFilteredEvents, dateRange.startDate ? formatDate(dateRange.startDate) : undefined);
     const favoriteArtistNames = favoriteArtistsData?.data?.map(a => a.name) || [];
     const eventsWithoutFavorites = favoriteArtistNames.length > 0
       ? filteredEvents.filter(event => {
@@ -146,7 +146,7 @@ export function useDashboardAnalytics({
       artistMap: comprehensiveAnalytics.artistMap,
       venueMap: comprehensiveAnalytics.venueMap
     };
-  }, [filteredEvents, chartFilteredEvents, favoriteArtistsData]);
+  }, [filteredEvents, chartFilteredEvents, favoriteArtistsData, dateRange]);
 
   const chartAnalytics = useMemo(() => {
     if (!chartFilteredEvents.length) return null;

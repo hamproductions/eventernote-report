@@ -41,4 +41,20 @@ describe('streaks', () => {
   it('has no dates without events', () => {
     expect(calculateStreaks([]).daily).toMatchObject({ longestStreak: 0, longestStreakStartDate: null });
   });
+
+  it.each([
+    ['the first day of the range', '2027-01-01', '2027-01-01', { daily: true, weekly: true }],
+    ['the day after it', '2027-01-02', '2027-01-01', { daily: false, weekly: true }],
+    ['the second week of the range', '2027-01-08', '2027-01-01', { daily: false, weekly: true }],
+    ['a week far into the range', '2027-01-30', '2027-01-01', { daily: false, weekly: false }],
+    ['a range that begins on a Monday', '2027-01-12', '2027-01-04', { daily: false, weekly: false }]
+  ])('says when a run may have begun before the range: %s', (_label, day, start, expected) => {
+    const { daily, weekly } = calculateStreaks(on(day), day, start);
+    expect({ daily: daily.mayStartEarlier, weekly: weekly.mayStartEarlier }).toEqual(expected);
+  });
+
+  it('knows the beginning when all events are loaded', () => {
+    const { daily, weekly } = calculateStreaks(on('2027-01-01'), '2027-01-02');
+    expect([daily.mayStartEarlier, weekly.mayStartEarlier]).toEqual([false, false]);
+  });
 });

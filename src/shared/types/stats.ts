@@ -44,6 +44,8 @@ export interface StreakStats {
     longestStreakStartDate: string | null;
     longestStreakEndDate: string | null;
     isActive: boolean;
+    /** The run reaches the start of the range, and events before that are not loaded. */
+    mayStartEarlier: boolean;
   };
   weekly: {
     currentStreak: number;
@@ -53,6 +55,8 @@ export interface StreakStats {
     longestStreakStartDate: string | null;
     longestStreakEndDate: string | null;
     isActive: boolean;
+    /** The run reaches the start of the range, and events before that are not loaded. */
+    mayStartEarlier: boolean;
   };
 }
 

@@ -1,4 +1,5 @@
 import { css } from 'styled-system/css';
+import type { StreakStats } from '~/shared/types/stats';
 import { formatDashboardDate, formatDashboardMonth, formatDashboardNumber, formatDashboardWeekday, type DashboardLocaleTag } from './formatting';
 
 export type StatValue = string | number | null | undefined;
@@ -29,6 +30,12 @@ export function createStatSections(t: Translate, localeTag: DashboardLocaleTag):
   const n = (value: number) => formatDashboardNumber(value, localeTag);
   const pct = (value: number) => `${formatDashboardNumber(value, localeTag, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
   const date = (value: string, withYear = true) => formatDashboardDate(value, localeTag, withYear ? undefined : { month: 'short', day: 'numeric' });
+
+  const since = ({ isActive, currentStreakStartDate, mayStartEarlier }: StreakStats['daily']) => {
+    if (!isActive || !currentStreakStartDate) return null;
+    const day = date(currentStreakStartDate, false);
+    return mayStartEarlier ? t(`Since ${day} or earlier`, `${day}以前から`) : t(`Since ${day}`, `${day}から`);
+  };
 
   return [
     {
@@ -173,17 +180,17 @@ export function createStatSections(t: Translate, localeTag: DashboardLocaleTag):
         {
           id: 'currentDailyStreak',
           label: t('Current Daily', '現在の連続参加日数'),
-          help: t('Consecutive days with an event, ending today or yesterday. 0 if the run has ended.', '今日または昨日まで続いた連続参加日数です。途切れている場合は0です。'),
+          help: t('Consecutive days with an event, ending today or yesterday. 0 if the run has ended. Only events in the selected range count.', '今日または昨日まで続いた連続参加日数です。途切れている場合は0です。選択した期間のイベントだけを数えます。'),
           accessor: (a) => a.streaks.daily.currentStreak,
-          secondaryAccessor: (a) => a.streaks.daily.isActive && a.streaks.daily.currentStreakStartDate ? t(`Since ${date(a.streaks.daily.currentStreakStartDate, false)}`, `${date(a.streaks.daily.currentStreakStartDate, false)}から`) : null,
+          secondaryAccessor: (a) => since(a.streaks.daily),
           format: 'number'
         },
         {
           id: 'currentWeeklyStreak',
           label: t('Current Weekly', '現在の連続参加週数'),
-          help: t('Consecutive weeks (Monday to Sunday) with an event, ending this week or last week.', '今週または先週まで続いた連続参加週数です。週は月曜から日曜までです。'),
+          help: t('Consecutive weeks (Monday to Sunday) with an event, ending this week or last week. Only events in the selected range count.', '今週または先週まで続いた連続参加週数です。週は月曜から日曜までです。選択した期間のイベントだけを数えます。'),
           accessor: (a) => a.streaks.weekly.currentStreak,
-          secondaryAccessor: (a) => a.streaks.weekly.isActive && a.streaks.weekly.currentStreakStartDate ? t(`Since ${date(a.streaks.weekly.currentStreakStartDate, false)}`, `${date(a.streaks.weekly.currentStreakStartDate, false)}から`) : null,
+          secondaryAccessor: (a) => since(a.streaks.weekly),
           format: 'number'
         },
         {

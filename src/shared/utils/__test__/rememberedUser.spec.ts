@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readRememberedUser, rememberUserId } from '../rememberedUser';
+import { addressFor, readRememberedUser, rememberUserId, userInAddress } from '../rememberedUser';
 
 const refuse = (name: string) => () => {
   throw new DOMException('no', name);
@@ -34,5 +34,20 @@ describe('the user the page remembers', () => {
     expect(readRememberedUser()).toBeNull();
     expect(() => rememberUserId('ham')).not.toThrow();
     expect(() => rememberUserId(null)).not.toThrow();
+  });
+});
+
+describe('the user in the address', () => {
+  it('is found again after a step to another view and back', () => {
+    const start = addressFor('https://example.org/?lang=ja', 'ham');
+    expect(start.href).toBe('https://example.org/?lang=ja&user=ham');
+    const upcoming = new URL(start);
+    upcoming.searchParams.set('view', 'upcoming');
+    expect(userInAddress(upcoming.search)).toBe('ham');
+    expect(userInAddress(start.search)).toBe('ham');
+  });
+
+  it('is gone after "change user"', () => {
+    expect(userInAddress(addressFor('https://example.org/?user=ham&lang=ja', null).search)).toBeNull();
   });
 });

@@ -1,7 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { todayInJapan } from '../shared/utils/dateUtils';
-import { parseUserInput } from '../shared/utils/parseUserInput';
-import { readRememberedUser, rememberUserId } from '../shared/utils/rememberedUser';
+import { addressFor, readRememberedUser, rememberUserId, userInAddress } from '../shared/utils/rememberedUser';
 
 interface DateRange {
   startDate: Date | null;
@@ -55,21 +54,14 @@ export function ReportProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setRecentUsers(readRecentUsers());
-    // Check URL query parameter first
-    const urlParams = new URLSearchParams(window.location.search);
-    const userParam = parseUserInput(urlParams.get('user') ?? '');
+    const fromAddress = userInAddress(window.location.search);
+    const id = fromAddress ?? readRememberedUser();
+    setUserId(id);
+    if (fromAddress) rememberUserId(fromAddress);
+    // The address names the user of every step, so that Back leads to the report that was open there.
+    else if (id) window.history.replaceState(window.history.state, '', addressFor(window.location.href, id));
 
-    if (userParam) {
-      setUserId(userParam);
-      rememberUserId(userParam);
-    } else {
-      // Fall back to localStorage
-      setUserId(readRememberedUser());
-    }
-
-    const handlePopState = () => {
-      setUserId(parseUserInput(new URLSearchParams(window.location.search).get('user') ?? '') || null);
-    };
+    const handlePopState = () => setUserId(userInAddress(window.location.search));
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
@@ -77,9 +69,7 @@ export function ReportProvider({ children }: { children: ReactNode }) {
   const handleSetUserId = (id: string | null) => {
     setUserId(id);
     if (new URLSearchParams(window.location.search).get('user') !== id) {
-      const url = new URL(window.location.href);
-      if (id) url.searchParams.set('user', id);
-      else url.searchParams.delete('user');
+      const url = addressFor(window.location.href, id);
       url.hash = '';
       window.history.pushState(null, '', url);
     }

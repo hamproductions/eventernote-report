@@ -1,4 +1,4 @@
-import { isUserId } from './parseUserInput';
+import { isUserId, parseUserInput } from './parseUserInput';
 
 const KEY = 'eventernote-user-id';
 
@@ -19,4 +19,14 @@ export function rememberUserId(id: string | null): void {
   } catch {
     return;
   }
+}
+
+export const userInAddress = (search: string): string | null =>
+  parseUserInput(new URLSearchParams(search).get('user') ?? '') || null;
+
+export function addressFor(href: string, id: string | null): URL {
+  const url = new URL(href);
+  if (id) url.searchParams.set('user', id);
+  else url.searchParams.delete('user');
+  return url;
 }

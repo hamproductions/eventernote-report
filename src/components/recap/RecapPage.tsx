@@ -6,6 +6,7 @@ import { getTodayJstIso } from '~/shared/utils/dateUtils';
 import { normalizeRecapLog, type RecapViewerEvent } from './normalizeRecapLog';
 import { matomeShareMeta } from './matomeShareMeta';
 import { DEFAULT_PALETTE_ID, RECAP_PALETTES } from './recapPalettes';
+import { readExcludedIds } from './excludedIds';
 import { useRecapArtistAttendance } from './useRecapArtistAttendance';
 import { useRecapVenues } from './useRecapVenues';
 import { parseUserInput } from '~/shared/utils/parseUserInput';
@@ -85,14 +86,7 @@ export function RecapPage() {
   const [exclusions, setExclusions] = useState<Record<string, string[]>>({});
   const excludedIds = exclusions[userId ?? ''] ?? EMPTY_IDS;
   useEffect(() => {
-    if (!userId) return;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const shared = params.get('user') === userId ? params.get('excluded') : null;
-      const saved = JSON.parse(localStorage.getItem(`recap-excluded:${RECAP_YEAR}:${userId}`) ?? '[]');
-      const ids = shared !== null ? shared.split(',').filter(id => /^\d+$/.test(id)).slice(0, 100) : Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [];
-      setExclusions(value => ({ ...value, [userId]: ids }));
-    } catch {}
+    if (userId) setExclusions(value => ({ ...value, [userId]: readExcludedIds(userId, RECAP_YEAR, window.location.search) }));
   }, [userId]);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const range = useMemo(() => ({ start: `${RECAP_YEAR}-01-01`, end: [getTodayJstIso(), `${RECAP_YEAR}-12-31`].sort()[0] }), []);

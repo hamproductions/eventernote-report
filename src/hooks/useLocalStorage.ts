@@ -14,17 +14,16 @@ export class LocalStorage<T = unknown> {
     }
   }
 
+  /** Storage may be full or switched off. Then the value lasts until the page is closed. */
   set value(value: NullOrUndefinedAble<T>) {
-    if (value !== null) {
-      const val: string = JSON.stringify(value);
-      localStorage.setItem(this.key, val);
-    } else {
-      localStorage.removeItem(this.key);
-    }
+    try {
+      if (value === null || value === undefined) localStorage.removeItem(this.key);
+      else localStorage.setItem(this.key, JSON.stringify(value));
+    } catch {}
   }
 
   clear() {
-    localStorage.removeItem(this.key);
+    this.value = null;
   }
 }
 
@@ -44,21 +43,17 @@ export const useLocalStorage = function <T>(
     setData(s);
   };
 
-  const updateValue = (updateKey: string) => (storageEvent: StorageEvent) => {
-    if (storageEvent.key === updateKey) {
-      setData(JSON.parse(storageEvent.newValue ?? ''));
-    }
-  };
-
   useEffect(() => {
     setNewData(storage.current.value ?? initial);
   }, []);
 
   useEffect(() => {
-    window.addEventListener('storage', updateValue(key));
-    return () => {
-      window.removeEventListener('storage', updateValue(key));
+    // Another tab changed the value, removed it, or cleared everything, which comes without a key.
+    const update = (event: StorageEvent) => {
+      if (event.key === key || event.key === null) setData(storage.current.value ?? initial);
     };
+    window.addEventListener('storage', update);
+    return () => window.removeEventListener('storage', update);
   }, [key]);
 
   return [data, setNewData];

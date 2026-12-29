@@ -2,6 +2,7 @@ import { parseHTML } from 'linkedom';
 import { cache } from '../services/cache';
 import { answerInTime } from '../services/answerInTime';
 import type { EnhancedEvent } from '../../shared/types/event';
+import { getTodayJstIso } from '../../shared/utils/dateUtils';
 import { blockSize, readBlock, recoverRows } from './completeList';
 import { readEventernote } from './readEventernote';
 
@@ -41,7 +42,14 @@ const listKey = (userId: string, startDate?: string, endDate?: string) =>
   `registered-${attendanceCacheKey(userId, startDate, endDate)}`;
 const loadedAtKey = (userId: string, startDate?: string, endDate?: string) =>
   `registered-loaded-at:${attendanceCacheKey(userId, startDate, endDate)}`;
-const monthKey = (userId: string, month: string) => `registered-month-v1:${userId.toLowerCase()}:${month}`;
+const monthKey = (userId: string, month: string) => `registered-month-v2:${userId.toLowerCase()}:${month}`;
+
+/** An event swapped for another one leaves the count of its month unchanged, so the months people still correct are kept only briefly. */
+function monthLifetime(month: string): number {
+  const [year, number] = getTodayJstIso().split('-').map(Number);
+  const lastMonth = new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
+  return month >= lastMonth ? 10 * 60 : 24 * HOUR;
+}
 
 export async function parseEventRows(html: string): Promise<EnhancedEvent[]> {
   const chunks = html.split(/<li(?=[^>]*>\s*<div class="date")/).slice(1);
@@ -153,7 +161,7 @@ async function crawlRegisteredEvents(userId: string, startDate?: string, endDate
   }
   const keep = (month: CalendarMonth, list: RegisteredList) => {
     lists.set(month.key, list);
-    if (!list.missing) cache.set(monthKey(userId, month.key), { count: month.count, events: list.events }, 7 * 24 * HOUR);
+    if (!list.missing) cache.set(monthKey(userId, month.key), { count: month.count, events: list.events }, monthLifetime(month.key));
   };
 
   let open = months.filter(month => !lists.has(month.key));

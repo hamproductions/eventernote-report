@@ -16,6 +16,8 @@ const list = (rows: string[]) => `<div class="gb_event_list clearfix"><ul>${rows
 /** Copies how Eventernote drops events its own store has lost and repeats the last rows to fill the page. */
 export class FakeEventernote {
   requests: string[] = [];
+  /** The calendar page lists so many of the newest events. None stands for months further back. */
+  rowsShown = 30;
   readonly events: FakeEvent[];
 
   constructor(events: FakeEvent[], private lost = new Set<number>(), private neverReturns = new Set<number>(), private userId = 'DemoUser') {
@@ -46,7 +48,8 @@ export class FakeEventernote {
       const month = `${searchParams.get('year')}-${searchParams.get('month')!.padStart(2, '0')}`;
       return list(this.page(this.events.filter(event => event.date.startsWith(month)), searchParams));
     }
-    return this.calendar() + (searchParams.has('limit') ? list(this.page(this.events, searchParams)) : '');
+    if (!searchParams.has('limit')) searchParams.set('limit', String(this.rowsShown));
+    return this.calendar() + list(this.page(this.events, searchParams));
   }
 
   private calendar(): string {

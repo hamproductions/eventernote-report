@@ -11,6 +11,12 @@ const HOUR = 60 * 60;
 const FULL_LIST_MONTHS = 24;
 const FIRST_MONTH = '2000-01';
 const MONTHS_AT_ONCE = 4;
+/** The calendar page shows so many of the newest events by itself. It may be asked for more, but never for a slow, huge page. */
+const ROWS_SHOWN = 30;
+const MAX_ROWS = 300;
+const SPARE_ROWS = 10;
+/** A little less than a day, so that somebody who comes at the same time every day is not one minute too early. */
+const OLDER_MONTHS_AFTER = 20 * HOUR;
 
 export interface RegisteredList {
   events: EnhancedEvent[];
@@ -42,13 +48,30 @@ const listKey = (userId: string, startDate?: string, endDate?: string) =>
   `registered-${attendanceCacheKey(userId, startDate, endDate)}`;
 const loadedAtKey = (userId: string, startDate?: string, endDate?: string) =>
   `registered-loaded-at:${attendanceCacheKey(userId, startDate, endDate)}`;
-const monthKey = (userId: string, month: string) => `registered-month-v2:${userId.toLowerCase()}:${month}`;
+const monthKey = (userId: string, month: string) => `registered-month-v1:${userId.toLowerCase()}:${month}`;
+const calendarKey = (userId: string) => `registered-calendar-v1:${userId.toLowerCase()}`;
 
-/** An event swapped for another one leaves the count of its month unchanged, so the months people still correct are kept only briefly. */
-function monthLifetime(month: string): number {
-  const [year, number] = getTodayJstIso().split('-').map(Number);
-  const lastMonth = new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
-  return month >= lastMonth ? 10 * 60 : 24 * HOUR;
+interface KnownCalendar {
+  months: { key: string; count: number }[];
+  /** When the older months were last compared with the page, and from which month on. */
+  checkedAt: number;
+  checkedFrom: string;
+}
+
+function lastMonth(): string {
+  const [year, month] = getTodayJstIso().split('-').map(Number);
+  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+}
+
+/**
+ * An event swapped for another one leaves the count of its month unchanged. The page with the calendar lists the newest events
+ * too, so it is asked for as many rows as the months people still correct have, and once a day for the older months as well.
+ */
+function rowsToAsk({ months }: KnownCalendar, from: string, to: string): number {
+  const rows = (isWanted: (month: string) => boolean) => months.reduce((sum, { key, count }) => sum + (isWanted(key) ? count : 0), 0);
+  const needed = rows(month => month >= from);
+  if (needed <= ROWS_SHOWN || from > to || rows(month => month > to) >= MAX_ROWS) return ROWS_SHOWN;
+  return Math.min(MAX_ROWS, needed + SPARE_ROWS);
 }
 
 export async function parseEventRows(html: string): Promise<EnhancedEvent[]> {
@@ -84,9 +107,10 @@ export async function parseEventRows(html: string): Promise<EnhancedEvent[]> {
   return events;
 }
 
-async function readCalendar(userId: string): Promise<CalendarMonth[]> {
+async function readCalendar(userId: string, rows: number): Promise<{ months: CalendarMonth[]; newest: Map<string, EnhancedEvent[]> }> {
   const path = `/users/${encodeURIComponent(userId)}/events`;
-  const { document } = parseHTML(await readEventernote(ORIGIN + path, 2));
+  const html = await readEventernote(`${ORIGIN}${path}${rows > ROWS_SHOWN ? `?limit=${rows}` : ''}`, 2);
+  const { document } = parseHTML(html);
   const expected = Number(document.title.match(/参加イベント一覧 \((\d+)\)/)?.[1]);
   if (!Number.isFinite(expected)) throw new Error('Attendance list not found');
   const months = Array.from(document.querySelectorAll('a'))
@@ -98,6 +122,16 @@ async function readCalendar(userId: string): Promise<CalendarMonth[]> {
     });
   if (months.reduce((sum, month) => sum + month.count, 0) !== expected) {
     throw new Error('Attendance calendar does not reconcile with registrations');
+  }
+  return { months, newest: byMonth(await parseEventRows(html).catch(() => [])) };
+}
+
+/** Each event once, because Eventernote repeats rows in place of events it could not load. */
+function byMonth(rows: EnhancedEvent[]): Map<string, EnhancedEvent[]> {
+  const months = new Map<string, EnhancedEvent[]>();
+  for (const event of new Map(rows.map(row => [row.href, row])).values()) {
+    const key = event.date.slice(0, 7);
+    months.set(key, [...(months.get(key) ?? []), event]);
   }
   return months;
 }
@@ -136,33 +170,40 @@ async function recoverMonth(read: OpenMonth): Promise<void> {
 }
 
 async function readFullList(userId: string): Promise<Map<string, EnhancedEvent[]>> {
-  const byMonth = new Map<string, EnhancedEvent[]>();
   try {
-    const url = `${ORIGIN}/users/${encodeURIComponent(userId)}/events?limit=10000`;
-    const events = new Map((await parseEventRows(await readEventernote(url, 2))).map(event => [event.href, event]));
-    for (const event of events.values()) {
-      const key = event.date.slice(0, 7);
-      byMonth.set(key, [...(byMonth.get(key) ?? []), event]);
-    }
+    return byMonth(await parseEventRows(await readEventernote(`${ORIGIN}/users/${encodeURIComponent(userId)}/events?limit=10000`, 2)));
   } catch (error) {
     console.error('Full attendance list unavailable, reading months:', error instanceof Error ? error.message : error);
+    return new Map();
   }
-  return byMonth;
 }
 
 async function crawlRegisteredEvents(userId: string, startDate?: string, endDate?: string): Promise<RegisteredList> {
-  const months = (await readCalendar(userId)).filter(({ key }) =>
-    (!startDate || key >= startDate.slice(0, 7)) && (!endDate || key <= endDate.slice(0, 7))
-  );
+  const from = startDate?.slice(0, 7) ?? FIRST_MONTH;
+  const to = endDate?.slice(0, 7) ?? '9999-12';
+  const known = cache.get<KnownCalendar>(calendarKey(userId));
+  const isOlderDue = !known || Date.now() - known.checkedAt >= OLDER_MONTHS_AFTER * 1000 || from < known.checkedFrom;
+  const { months: all, newest } = await readCalendar(userId, known ? rowsToAsk(known, isOlderDue ? from : lastMonth(), to) : ROWS_SHOWN);
+  cache.set(calendarKey(userId), {
+    months: all.map(({ key, count }) => ({ key, count })),
+    checkedAt: known && isOlderDue ? Date.now() : known?.checkedAt ?? 0,
+    checkedFrom: isOlderDue ? from : known.checkedFrom
+  } satisfies KnownCalendar, 7 * 24 * HOUR);
+  const months = all.filter(({ key }) => key >= from && key <= to);
   const lists = new Map<string, RegisteredList>();
+  const keep = (month: CalendarMonth, list: RegisteredList) => {
+    lists.set(month.key, list);
+    if (!list.missing) cache.set(monthKey(userId, month.key), { count: month.count, events: list.events }, 7 * 24 * HOUR);
+  };
   for (const month of months) {
+    const listed = newest.get(month.key);
+    if (listed?.length === month.count) {
+      keep(month, { events: listed, missing: 0, unread: 0 });
+      continue;
+    }
     const cached = cache.get<{ count: number; events: EnhancedEvent[] }>(monthKey(userId, month.key));
     if (cached?.count === month.count) lists.set(month.key, { events: cached.events, missing: 0, unread: 0 });
   }
-  const keep = (month: CalendarMonth, list: RegisteredList) => {
-    lists.set(month.key, list);
-    if (!list.missing) cache.set(monthKey(userId, month.key), { count: month.count, events: list.events }, monthLifetime(month.key));
-  };
 
   let open = months.filter(month => !lists.has(month.key));
   if (open.length > FULL_LIST_MONTHS) {

@@ -38,6 +38,7 @@ describe('attendance calendar', () => {
 
   it('fails when no month can be read', async () => {
     const site = new FakeEventernote(january(1));
+    site.rowsShown = 0;
     vi.mocked(readEventernote).mockImplementation(async url => {
       if (url.includes('year=')) throw new Error('Eventernote returned HTTP 500');
       return site.read(url);
@@ -47,6 +48,7 @@ describe('attendance calendar', () => {
 
   it('keeps the other months when one cannot be read', async () => {
     const site = new FakeEventernote([...january(3), { id: 9, date: '2026-02-03' }]);
+    site.rowsShown = 0;
     vi.mocked(readEventernote).mockImplementation(async url => {
       if (url.includes('month=1&')) throw new Error('Eventernote returned HTTP 500');
       return site.read(url);
@@ -124,6 +126,7 @@ describe('events that Eventernote leaves out of its lists', () => {
     expect(await fetchRegisteredList('DemoUser', '2026-01-01', '2026-12-31')).toMatchObject({ missing: 7, unread: 0 });
 
     const site = new FakeEventernote(events, new Set(lost), new Set(lost));
+    site.rowsShown = 0;
     vi.mocked(readEventernote).mockImplementation(async url => {
       if (url.includes('month=3&')) throw new Error('Eventernote returned HTTP 503');
       return site.read(url);

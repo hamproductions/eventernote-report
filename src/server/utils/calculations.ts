@@ -340,7 +340,7 @@ export function calculateMultiEventDayStats(
 
       // Check if there are multiple unique venues
       const uniqueVenues = new Set<string>();
-      dayEvents.forEach((event) => event.place && uniqueVenues.add(event.place));
+      dayEvents.forEach((event) => isKnownVenue(event.place) && uniqueVenues.add(event.place));
 
       const venueCount = uniqueVenues.size;
 

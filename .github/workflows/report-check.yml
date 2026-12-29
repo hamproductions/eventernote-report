@@ -1,0 +1,47 @@
+name: Report verification
+
+on:
+  push:
+    branches: [audit/report-numbers-2026-12-29]
+
+permissions:
+  contents: read
+
+env:
+  DO_NOT_TRACK: '1'
+  NODE_OPTIONS: --max-old-space-size=4096
+  UV_THREADPOOL_SIZE: '2'
+  GOMAXPROCS: '2'
+  TZ: Asia/Tokyo
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun panda codegen
+      - run: bun run typecheck
+      - if: ${{ !cancelled() }}
+        run: bunx vitest run --maxWorkers=1 --no-file-parallelism
+      - if: ${{ !cancelled() }}
+        run: bun run build
+      - if: ${{ !cancelled() }}
+        run: |
+          mkdir -p .qa/deployed .qa/proposed
+          git archive 27e1262e9f73ebe41253a8c6059d141d77d52f24 src | tar -x -C .qa/deployed
+          git archive 422ae1d62d03836cbb442078cbe8aca716cdac5c src | tar -x -C .qa/proposed
+          bun tools/qa/month-requests.ts
+      - if: ${{ !cancelled() }}
+        run: git diff --exit-code -- src
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-evidence
+          path: qa-results
+          retention-days: 2

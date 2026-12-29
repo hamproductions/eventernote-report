@@ -24,6 +24,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun panda codegen
       - run: bun run typecheck
@@ -34,9 +37,23 @@ jobs:
       - if: ${{ !cancelled() }}
         run: |
           mkdir -p .qa/deployed .qa/proposed
-          git archive 27e1262e9f73ebe41253a8c6059d141d77d52f24 src | tar -x -C .qa/deployed
+          git archive 27e1262e9f73ebe41253a8c6059d141d77d52f24 | tar -x -C .qa/deployed
           git archive 422ae1d62d03836cbb442078cbe8aca716cdac5c src | tar -x -C .qa/proposed
           bun tools/qa/month-requests.ts
+      - if: ${{ !cancelled() }}
+        working-directory: .qa/deployed
+        run: |
+          bun install --frozen-lockfile
+          bun run build:ssr
+      - if: ${{ !cancelled() }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-qa" --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.1
+          node "$RUNNER_TEMP/browser-qa/node_modules/playwright/cli.js" install --with-deps webkit firefox
+          sudo -n apt-get install -y fonts-noto-cjk
+      - if: ${{ !cancelled() }}
+        run: bun tools/qa/report-server.ts
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/browser-qa/node_modules/playwright/index.mjs
       - if: ${{ !cancelled() }}
         run: git diff --exit-code -- src
       - uses: actions/upload-artifact@v7
